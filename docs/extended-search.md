@@ -52,7 +52,7 @@ Use double quotes to match phrases containing spaces:
 
 ```js
 fuse.search('="scheme language"') // exact match for "scheme language"
-fuse.search("'^hello world") // include-match for "hello world"
+fuse.search(`'"hello world"`) // include-match for "hello world"
 ```
 
 ## Example
