@@ -48,6 +48,9 @@ let warnedRecordsDeprecated = false
 //                 the table holds the exact Float64 values)
 //   _entValue[e]  the text (same string reference as the document)
 //
+//   _entValueId[e] id shared by entries of one key that hold the same text,
+//                 or -1; built on first search, see _valueIds()
+//
 // A record's entries are in key order, and within a key in array order. A key
 // with no entries is absent. Records keep their insertion order (parsed
 // indexes may not be sorted by doc index). Removing a record marks its entries
@@ -82,6 +85,8 @@ export default class FuseIndex<T = any> {
   _idByCount: number[] = []
   _idByCountNorm: NormInterface | null = null
   _entValue: string[] = []
+  _entValueId: Int32Array | null = null
+  _valueCount = 0
   // The weight the norm was created with, written by serialize().
   _fieldNormWeight: number
 
@@ -175,6 +180,8 @@ export default class FuseIndex<T = any> {
     copy._idByCount = this._idByCount.slice()
     copy._idByCountNorm = this._idByCountNorm
     copy._entValue = this._entValue.slice(0, this._entCount)
+    copy._entValueId = this._entValueId
+    copy._valueCount = this._valueCount
     return copy
   }
   setKeys(keys: KeyObject[] = []): void {
@@ -328,6 +335,80 @@ export default class FuseIndex<T = any> {
     if (this._entDead > this._entCount - this._entDead) {
       this._compact()
     }
+  }
+  // Ids that let a search match each repeated text once. Entries added after
+  // the ids were built have none, so the ids are rebuilt once those make up
+  // half of the index.
+  _valueIds(): Int32Array {
+    const ids = this._entValueId
+    if (ids && this._entCount <= 2 * ids.length) {
+      return ids
+    }
+    return this._buildValueIds()
+  }
+  // Ids are per key: a key whose texts are mostly distinct gets -1 for all of
+  // its entries, since it would only grow the per-search cache. Such a key is
+  // given up on after its first VALUE_ID_SAMPLE entries, so its texts are not
+  // all hashed.
+  _buildValueIds(): Int32Array {
+    const n = this._entCount
+    const entKey = this._entKey
+    const entValue = this._entValue
+    const ids = new Int32Array(n)
+    const valueIdsByKey: (Map<string, number> | null)[] = []
+    const entryCountByKey: number[] = []
+    const keyCount = Math.max(1, this.keys.length)
+    let skippedKeys = 0
+    for (let e = 0; e < n; e += 1) {
+      const key = entKey[e]
+      let valueIds = valueIdsByKey[key]
+      if (valueIds === undefined) {
+        valueIds = valueIdsByKey[key] = new Map()
+        entryCountByKey[key] = 0
+      }
+      if (valueIds === null) {
+        continue
+      }
+      let id = valueIds.get(entValue[e])
+      if (id === undefined) {
+        id = valueIds.size
+        valueIds.set(entValue[e], id)
+      }
+      ids[e] = id
+      const entryCount = (entryCountByKey[key] += 1)
+      if (
+        entryCount === VALUE_ID_SAMPLE &&
+        valueIds.size > VALUE_ID_SAMPLE / 2
+      ) {
+        valueIdsByKey[key] = null
+        skippedKeys += 1
+        if (skippedKeys === keyCount) {
+          break
+        }
+      }
+    }
+    const offsetByKey: number[] = []
+    let count = 0
+    for (let key = 0; key < valueIdsByKey.length; key += 1) {
+      const valueIds = valueIdsByKey[key]
+      if (valueIds && valueIds.size <= entryCountByKey[key] / 2) {
+        offsetByKey[key] = count
+        count += valueIds.size
+      } else {
+        offsetByKey[key] = -1
+      }
+    }
+    if (count) {
+      for (let e = 0; e < n; e += 1) {
+        const offset = offsetByKey[entKey[e]]
+        ids[e] = offset < 0 ? -1 : offset + ids[e]
+      }
+    } else {
+      ids.fill(-1)
+    }
+    this._entValueId = ids
+    this._valueCount = count
+    return ids
   }
   getValueForItemAtKeyId(item: any, keyId: string): any {
     return item[this._keysMap[keyId]]
@@ -696,6 +777,7 @@ export default class FuseIndex<T = any> {
     this._normIds = new Map()
     this._normCache.fill(-1)
     this._entValue = []
+    this._entValueId = null
   }
   _beginRecord(docIndex: number, kind: number): void {
     if (docIndex > 0x7fffffff) {
@@ -816,6 +898,7 @@ export default class FuseIndex<T = any> {
     this._entIdx = idx
     this._entNormId = normId
     this._entValue = value
+    this._entValueId = null
     this._entCount = p
     this._entDead = 0
   }
@@ -838,6 +921,9 @@ export default class FuseIndex<T = any> {
     }
   }
 }
+
+// Entries of a key checked for repeated texts before the key is given up on.
+const VALUE_ID_SAMPLE = 4096
 
 const NEGATIVE_ZERO_KEY = '-0'
 
