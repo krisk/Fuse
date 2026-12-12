@@ -80,7 +80,7 @@
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "https://github.com/krisk/Fuse.git"
+    "url": "git+https://github.com/krisk/Fuse.git"
   },
   "homepage": "https://www.fusejs.io",
   "keywords": [
