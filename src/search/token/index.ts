@@ -40,7 +40,9 @@ export default class TokenSearch {
       tokenize: options.tokenize
     })
 
-    const queryTerms = this.analyzer.tokenize(pattern)
+    // Keep floating-point accumulation stable when the query words are
+    // reordered. Copy first because a custom tokenizer may reuse its array.
+    const queryTerms = [...this.analyzer.tokenize(pattern)].sort()
     const invertedIndex: InvertedIndexData = options._invertedIndex
     const { fieldCount } = invertedIndex
 

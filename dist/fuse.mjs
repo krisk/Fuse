@@ -2138,7 +2138,7 @@ var TokenSearch = class {
 			ignoreDiacritics: options.ignoreDiacritics,
 			tokenize: options.tokenize
 		});
-		const queryTerms = this.analyzer.tokenize(pattern);
+		const queryTerms = [...this.analyzer.tokenize(pattern)].sort();
 		const invertedIndex = options._invertedIndex;
 		const { fieldCount } = invertedIndex;
 		const { isCaseSensitive = Config.isCaseSensitive, ignoreDiacritics = Config.ignoreDiacritics } = options;
