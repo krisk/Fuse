@@ -353,6 +353,8 @@ declare class FuseIndex<T = any> {
   _idByCount: number[];
   _idByCountNorm: NormInterface | null;
   _entValue: string[];
+  _entValueId: Int32Array | null;
+  _valueCount: number;
   _fieldNormWeight: number;
   constructor({
     getFn,
@@ -373,6 +375,8 @@ declare class FuseIndex<T = any> {
   add(doc: T, docIndex: number): IndexRecord | null;
   removeAt(idx: number): void;
   removeAll(indices: number[]): void;
+  _valueIds(): Int32Array;
+  _buildValueIds(): Int32Array;
   getValueForItemAtKeyId(item: any, keyId: string): any;
   size(): number;
   _keyRange(r: number, keyIdx: number): [number, number];
@@ -484,6 +488,10 @@ interface InvertedIndexData {
 }
 //#endregion
 //#region src/core/index.d.ts
+interface ValueCache {
+  ids: Int32Array;
+  results: (SearchResult | undefined)[];
+}
 interface HeapSearchOptions {
   heap?: MaxHeap;
   ignoreFieldNorm?: boolean;
@@ -524,7 +532,7 @@ declare class Fuse<T> {
     heap,
     ignoreFieldNorm
   }?: HeapSearchOptions): InternalResult[] | null;
-  _findMatches(key: KeyObject | null, start: number, end: number, searcher: Searcher): MatchScore[];
+  _findMatches(key: KeyObject | null, start: number, end: number, searcher: Searcher, valueCache?: ValueCache): MatchScore[];
   _coversAllTokens(matches: MatchScore[]): boolean;
 }
 //#endregion

@@ -40,6 +40,41 @@ import type {
   KeyObject
 } from '../types'
 
+interface ValueCache {
+  ids: Int32Array
+  results: (SearchResult | undefined)[]
+}
+
+function createValueCache(index: FuseIndex<any>): ValueCache {
+  const ids = index._valueIds()
+  return { ids, results: new Array(index._valueCount) }
+}
+
+// Entries with the same value id hold the same text, so the first result is
+// reused. A reused result gets its own copy of the match indices. The id is -1
+// for unshared texts and undefined for entries added after the ids were built.
+function searchValue(
+  searcher: Searcher,
+  text: string,
+  entry: number,
+  valueCache: ValueCache
+): SearchResult {
+  const valueId = valueCache.ids[entry]
+  if (!(valueId >= 0)) {
+    return searcher.searchIn(text)
+  }
+  const result = valueCache.results[valueId]
+  if (result === undefined) {
+    return (valueCache.results[valueId] = searcher.searchIn(text))
+  }
+  return result.indices
+    ? {
+        ...result,
+        indices: result.indices.map(([start, end]) => [start, end])
+      }
+    : result
+}
+
 interface HeapSearchOptions {
   heap?: MaxHeap
   ignoreFieldNorm?: boolean
@@ -340,6 +375,7 @@ export default class Fuse<T> {
     const entValue = index._entValue
     const normValues = index._normValues
     const entNormId = index._entNormId
+    const valueCache = createValueCache(index)
     const results: InternalResult[] | null = heap ? null : []
 
     // Iterate over every string in the index
@@ -352,7 +388,7 @@ export default class Fuse<T> {
       const e = recStart[r]
       const text = entValue[e]
       const idx = recDoc[r]
-      const searchResult = searcher.searchIn(text)
+      const searchResult = searchValue(searcher, text, e, valueCache)
 
       if (searchResult.isMatch) {
         const match: MatchScore = {
@@ -540,6 +576,7 @@ export default class Fuse<T> {
     // A custom sortFn sees each result's `item` (the record's fields in the
     // record format), so build it only when one is set.
     const needItem = this.options.sortFn !== Config.sortFn
+    const valueCache = createValueCache(index)
     const results: InternalResult[] | null = heap ? null : []
 
     // List is Array<Object>
@@ -567,7 +604,8 @@ export default class Fuse<T> {
           keys[keyIndex],
           cursor,
           stop,
-          searcher
+          searcher,
+          valueCache
         )
         cursor = stop
 
@@ -617,7 +655,8 @@ export default class Fuse<T> {
     key: KeyObject | null,
     start: number,
     end: number,
-    searcher: Searcher
+    searcher: Searcher,
+    valueCache?: ValueCache
   ): MatchScore[] {
     if (start === end) {
       return []
@@ -641,7 +680,9 @@ export default class Fuse<T> {
       let hasInverse = false
       for (let e = start; e < end; e += 1) {
         const text = entValue[e]
-        const searchResult = searcher.searchIn(text)
+        const searchResult = valueCache
+          ? searchValue(searcher, text, e, valueCache)
+          : searcher.searchIn(text)
 
         if (searchResult.isMatch) {
           const match: MatchScore = {
@@ -673,7 +714,9 @@ export default class Fuse<T> {
       }
     } else {
       const text = entValue[start]
-      const searchResult = searcher.searchIn(text)
+      const searchResult = valueCache
+        ? searchValue(searcher, text, start, valueCache)
+        : searcher.searchIn(text)
 
       if (searchResult.isMatch) {
         const match: MatchScore = {

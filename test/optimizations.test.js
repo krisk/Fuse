@@ -351,3 +351,63 @@ describe('Searcher cache', () => {
     }
   })
 })
+
+// ----------------------------
+// Repeated field values
+// ----------------------------
+describe('Repeated field values', () => {
+  const cities = ['London', 'Paris', 'Berlin']
+  const people = Array.from({ length: 30 }, (_, i) => ({
+    name: `person ${i}`,
+    city: cities[i % 3]
+  }))
+
+  test('30 records with 3 cities run the searcher 3 times', () => {
+    let calls = 0
+    class CountingSearch {
+      static condition(_, options) {
+        return options.useCountingSearch
+      }
+      searchIn(text) {
+        calls += 1
+        return { isMatch: text === 'london', score: 0 }
+      }
+    }
+    Fuse.use(CountingSearch)
+
+    const fuse = new Fuse(
+      people.map(({ city }) => ({ city: city.toLowerCase() })),
+      { keys: ['city'], useCountingSearch: true }
+    )
+    expect(fuse.search('london')).toHaveLength(10)
+    expect(calls).toBe(3)
+  })
+
+  test('records sharing a city get their own match indices', () => {
+    const fuse = new Fuse(people, { keys: ['city'], includeMatches: true })
+    const [first, second] = fuse.search('londn')
+    expect(first.matches[0].indices).toEqual(second.matches[0].indices)
+    expect(first.matches[0].indices).not.toBe(second.matches[0].indices)
+    expect(first.matches[0].indices[0]).not.toBe(second.matches[0].indices[0])
+  })
+
+  test('a city added after a search is found', () => {
+    const fuse = new Fuse([...people], { keys: ['city'], threshold: 0.2 })
+    expect(fuse.search('Madrid')).toHaveLength(0)
+    for (let i = 0; i < 40; i += 1) {
+      fuse.add({ name: `added ${i}`, city: i % 2 ? 'Madrid' : 'London' })
+      expect(fuse.search('Madrid')).toHaveLength(Math.floor((i + 1) / 2))
+    }
+    expect(fuse.search('London')).toHaveLength(30)
+  })
+
+  test('removing every Paris record after a search drops them', () => {
+    const fuse = new Fuse([...people], { keys: ['city'], threshold: 0.2 })
+    expect(fuse.search('Paris')).toHaveLength(10)
+    fuse.remove((doc) => doc.city === 'Paris')
+    expect(fuse.search('Paris')).toHaveLength(0)
+    expect(fuse.search('Berlin').map(({ refIndex }) => refIndex)).toEqual([
+      1, 3, 5, 7, 9, 11, 13, 15, 17, 19
+    ])
+  })
+})

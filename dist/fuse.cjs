@@ -259,6 +259,8 @@ var FuseIndex = class FuseIndex {
 		this._idByCount = [];
 		this._idByCountNorm = null;
 		this._entValue = [];
+		this._entValueId = null;
+		this._valueCount = 0;
 		this.norm = norm(fieldNormWeight, 3);
 		this._fieldNormWeight = fieldNormWeight;
 		this.getFn = getFn;
@@ -333,6 +335,8 @@ var FuseIndex = class FuseIndex {
 		copy._idByCount = this._idByCount.slice();
 		copy._idByCountNorm = this._idByCountNorm;
 		copy._entValue = this._entValue.slice(0, this._entCount);
+		copy._entValueId = this._entValueId;
+		copy._valueCount = this._valueCount;
 		return copy;
 	}
 	setKeys(keys = []) {
@@ -423,6 +427,58 @@ var FuseIndex = class FuseIndex {
 		}
 		this._recCount = w;
 		if (this._entDead > this._entCount - this._entDead) this._compact();
+	}
+	_valueIds() {
+		const ids = this._entValueId;
+		if (ids && this._entCount <= 2 * ids.length) return ids;
+		return this._buildValueIds();
+	}
+	_buildValueIds() {
+		const n = this._entCount;
+		const entKey = this._entKey;
+		const entValue = this._entValue;
+		const ids = new Int32Array(n);
+		const valueIdsByKey = [];
+		const entryCountByKey = [];
+		const keyCount = Math.max(1, this.keys.length);
+		let skippedKeys = 0;
+		for (let e = 0; e < n; e += 1) {
+			const key = entKey[e];
+			let valueIds = valueIdsByKey[key];
+			if (valueIds === void 0) {
+				valueIds = valueIdsByKey[key] = /* @__PURE__ */ new Map();
+				entryCountByKey[key] = 0;
+			}
+			if (valueIds === null) continue;
+			let id = valueIds.get(entValue[e]);
+			if (id === void 0) {
+				id = valueIds.size;
+				valueIds.set(entValue[e], id);
+			}
+			ids[e] = id;
+			if ((entryCountByKey[key] += 1) === VALUE_ID_SAMPLE && valueIds.size > VALUE_ID_SAMPLE / 2) {
+				valueIdsByKey[key] = null;
+				skippedKeys += 1;
+				if (skippedKeys === keyCount) break;
+			}
+		}
+		const offsetByKey = [];
+		let count = 0;
+		for (let key = 0; key < valueIdsByKey.length; key += 1) {
+			const valueIds = valueIdsByKey[key];
+			if (valueIds && valueIds.size <= entryCountByKey[key] / 2) {
+				offsetByKey[key] = count;
+				count += valueIds.size;
+			} else offsetByKey[key] = -1;
+		}
+		if (count) for (let e = 0; e < n; e += 1) {
+			const offset = offsetByKey[entKey[e]];
+			ids[e] = offset < 0 ? -1 : offset + ids[e];
+		}
+		else ids.fill(-1);
+		this._entValueId = ids;
+		this._valueCount = count;
+		return ids;
 	}
 	getValueForItemAtKeyId(item, keyId) {
 		return item[this._keysMap[keyId]];
@@ -689,6 +745,7 @@ var FuseIndex = class FuseIndex {
 		this._normIds = /* @__PURE__ */ new Map();
 		this._normCache.fill(-1);
 		this._entValue = [];
+		this._entValueId = null;
 	}
 	_beginRecord(docIndex, kind) {
 		if (docIndex > 2147483647) throw new Error(INVALID_DOC_INDEX);
@@ -790,6 +847,7 @@ var FuseIndex = class FuseIndex {
 		this._entIdx = idx;
 		this._entNormId = normId;
 		this._entValue = value;
+		this._entValueId = null;
 		this._entCount = p;
 		this._entDead = 0;
 	}
@@ -809,6 +867,7 @@ var FuseIndex = class FuseIndex {
 		}
 	}
 };
+const VALUE_ID_SAMPLE = 4096;
 const NEGATIVE_ZERO_KEY = "-0";
 const LOAD_PRESIZE = 65536;
 function isIndex(value) {
@@ -2215,6 +2274,22 @@ var TokenSearch = class {
 
 //#endregion
 //#region src/core/index.ts
+function createValueCache(index) {
+	return {
+		ids: index._valueIds(),
+		results: new Array(index._valueCount)
+	};
+}
+function searchValue(searcher, text, entry, valueCache) {
+	const valueId = valueCache.ids[entry];
+	if (!(valueId >= 0)) return searcher.searchIn(text);
+	const result = valueCache.results[valueId];
+	if (result === void 0) return valueCache.results[valueId] = searcher.searchIn(text);
+	return result.indices ? {
+		...result,
+		indices: result.indices.map(([start, end]) => [start, end])
+	} : result;
+}
 var Fuse = class {
 	constructor(docs, options, index) {
 		this.options = {
@@ -2365,13 +2440,14 @@ var Fuse = class {
 		const entValue = index._entValue;
 		const normValues = index._normValues;
 		const entNormId = index._entNormId;
+		const valueCache = createValueCache(index);
 		const results = heap ? null : [];
 		for (let r = 0; r < recCount; r += 1) {
 			if (recKind[r] !== 0) continue;
 			const e = recStart[r];
 			const text = entValue[e];
 			const idx = recDoc[r];
-			const searchResult = searcher.searchIn(text);
+			const searchResult = searchValue(searcher, text, e, valueCache);
 			if (searchResult.isMatch) {
 				const match = {
 					score: searchResult.score,
@@ -2482,6 +2558,7 @@ var Fuse = class {
 		const keys = this._normalizedKeys();
 		const keyCount = keys.length;
 		const needItem = this.options.sortFn !== Config.sortFn;
+		const valueCache = createValueCache(index);
 		const results = heap ? null : [];
 		for (let r = 0; r < recCount; r += 1) {
 			if (recKind[r] !== 1) continue;
@@ -2494,7 +2571,7 @@ var Fuse = class {
 				while (cursor < end && entKey[cursor] < keyIndex) cursor += 1;
 				let stop = cursor;
 				while (stop < end && entKey[stop] === keyIndex) stop += 1;
-				const keyMatches = this._findMatches(keys[keyIndex], cursor, stop, searcher);
+				const keyMatches = this._findMatches(keys[keyIndex], cursor, stop, searcher, valueCache);
 				cursor = stop;
 				if (keyMatches.length) {
 					matches.push(...keyMatches);
@@ -2516,7 +2593,7 @@ var Fuse = class {
 		}
 		return results;
 	}
-	_findMatches(key, start, end, searcher) {
+	_findMatches(key, start, end, searcher, valueCache) {
 		if (start === end) return [];
 		const index = this._myIndex;
 		const entIdx = index._entIdx;
@@ -2531,7 +2608,7 @@ var Fuse = class {
 			let hasInverse = false;
 			for (let e = start; e < end; e += 1) {
 				const text = entValue[e];
-				const searchResult = searcher.searchIn(text);
+				const searchResult = valueCache ? searchValue(searcher, text, e, valueCache) : searcher.searchIn(text);
 				if (searchResult.isMatch) {
 					const match = {
 						score: searchResult.score,
@@ -2554,7 +2631,7 @@ var Fuse = class {
 			if (hasInverse && anyElementFailed) return [];
 		} else {
 			const text = entValue[start];
-			const searchResult = searcher.searchIn(text);
+			const searchResult = valueCache ? searchValue(searcher, text, start, valueCache) : searcher.searchIn(text);
 			if (searchResult.isMatch) {
 				const match = {
 					score: searchResult.score,
