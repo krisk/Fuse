@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [7.6.0-beta.7](https://github.com/krisk/Fuse/compare/v7.6.0-beta.6...v7.6.0-beta.7) (2026-12-12)
+
+
+### Bug Fixes
+
+* **search:** keep token-search ranking stable across word orders ([2e403f2](https://github.com/krisk/Fuse/commit/2e403f2de4febd415d793c6a6617d9c1428f8af0)), closes [#874](https://github.com/krisk/Fuse/issues/874), thanks to @cowdedroyal
+* **docs:** fix the quoted include-match example in extended search ([1a4ff9b](https://github.com/krisk/Fuse/commit/1a4ff9b3)), closes [#871](https://github.com/krisk/Fuse/issues/871)
+
+### Token search ranking
+
+Token search promises that word order doesn't matter, but reordering the words of a query could put a different document first: scores were summed in query order, and floating-point rounding broke exact ties differently. Query terms are now scored in a canonical order. Scores can differ from before in their last digits (around 1e-14), and results only reorder where scores were tied.
+
+### Publishing
+
+This is the first release published from GitHub Actions with npm trusted publishing, so it carries a provenance attestation linking it to the exact commit and workflow that built it. The package contents are unaffected.
+
 ## [7.6.0-beta.6](https://github.com/krisk/Fuse/compare/v7.6.0-beta.5...v7.6.0-beta.6) (2026-11-24)
 
 
