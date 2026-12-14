@@ -13,7 +13,7 @@ const fuse = new Fuse(['apple', 'banana', 'orange'], {
 })
 
 fuse.search('aple')
-// [{ item: 'apple', refIndex: 0, score: 0.25 }]
+// [{ item: 'apple', refIndex: 0, score: 0.25 }, { item: 'orange', refIndex: 2, score: 0.52 }]
 ```
 
 ## How It Works

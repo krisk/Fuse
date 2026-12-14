@@ -81,7 +81,10 @@ const fuse = new Fuse(books, {
 })
 
 const results = fuse.search('jon')
-// [{ item: { title: "Old Man's War", author: "John Scalzi" }, refIndex: 0 }]
+// [
+//   { item: { title: "Old Man's War", author: "John Scalzi" }, refIndex: 0 },
+//   { item: { title: "The Lock Artist", author: "Steve Hamilton" }, refIndex: 1 }
+// ]
 ```
 
 Fuse.js searches the `keys` you specify and returns results ranked by relevance. A score of `0` is a perfect match; `1` is a complete mismatch.

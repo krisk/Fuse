@@ -63,12 +63,12 @@ For **filtering**, where adding a word should *narrow* the list, set `tokenMatch
 ```js
 const list = ['red shirt', 'red hat', 'blue shirt']
 
-new Fuse(list, { useTokenSearch: true })
+new Fuse(list, { useTokenSearch: true, threshold: 0.4 })
   .search('red shirt')
   .map((r) => r.item)
 // 'any' (default): ['red shirt', 'red hat', 'blue shirt']  ← matches either word
 
-new Fuse(list, { useTokenSearch: true, tokenMatch: 'all' })
+new Fuse(list, { useTokenSearch: true, threshold: 0.4, tokenMatch: 'all' })
   .search('red shirt')
   .map((r) => r.item)
 // 'all': ['red shirt']                                     ← matches both words
@@ -84,6 +84,7 @@ const products = [
 
 new Fuse(products, {
   useTokenSearch: true,
+  threshold: 0.4,
   tokenMatch: 'all',
   keys: ['title', 'description']
 })
