@@ -43,19 +43,13 @@ const Fuse = require('fuse.js')
 
 #### CDN
 
-::: code-group
+Fuse.js ships as an ES module, so load it from a `<script type="module">`. A classic `<script src="...">` tag won't work: there's no build that defines a global `Fuse`.
 
-```html [script tag]
-<script src="https://cdn.jsdelivr.net/npm/fuse.js@7.5.0"></script>
-```
-
-```html [ES module]
+```html
 <script type="module">
   import Fuse from 'https://cdn.jsdelivr.net/npm/fuse.js@7.5.0/dist/fuse.mjs'
 </script>
 ```
-
-:::
 
 Also available on [unpkg](https://unpkg.com/fuse.js).
 
@@ -114,18 +108,11 @@ import Fuse from 'fuse.js/min-basic'
 
 Build files in `dist/`:
 
-| | UMD | CommonJS | ES Module |
-|---|---|---|---|
-| **Full** | fuse.js | fuse.cjs | fuse.mjs |
-| **Basic** | fuse.basic.js | fuse.basic.cjs | fuse.basic.mjs |
-| **Full (min)** | fuse.min.js | — | fuse.min.mjs |
-| **Basic (min)** | fuse.basic.min.js | — | fuse.basic.min.mjs |
+| | CommonJS | ES Module |
+|---|---|---|
+| **Full** | fuse.cjs | fuse.mjs |
+| **Basic** | fuse.basic.cjs | fuse.basic.mjs |
+| **Full (min)** | fuse.min.cjs | fuse.min.mjs |
+| **Basic (min)** | fuse.basic.min.cjs | fuse.basic.min.mjs |
 
-The basic build does not include extended search or token search. If you need those features with the basic build, register them at runtime with `Fuse.use()`:
-
-```js
-import Fuse from 'fuse.js/basic'
-import { ExtendedSearch } from 'fuse.js'
-
-Fuse.use(ExtendedSearch)
-```
+The basic build leaves out extended search, logical queries and token search to save size; using them there throws an error such as `Extended search is not available`. If you need any of them, use the full build.

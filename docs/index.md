@@ -29,14 +29,11 @@ const fuse = new Fuse(books, {
   includeScore: true
 })
 
-fuse.search('jon')
-// [
-//   { item: { title: "Old Man's War", author: "John Scalzi" }, refIndex: 0, score: 0.68 },
-//   { item: { title: "The Lock Artist", author: "Steve Hamilton" }, refIndex: 1, score: 0.75 }
-// ]
+fuse.search('javscript') // a typo still finds it
+// [{ item: { title: "JavaScript Patterns", author: "Stoyan Stefanov" }, refIndex: 2, score: 0.46 }]
 
-fuse.search('patterns')
-// [{ item: { title: "JavaScript Patterns", ... }, refIndex: 2, score: 0.46 }]
+fuse.search('john')
+// [{ item: { title: "Old Man's War", author: "John Scalzi" }, refIndex: 0, score: 0.09 }]
 ```
 
 ## Features

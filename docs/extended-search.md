@@ -190,15 +190,4 @@ fuse.search({ title: { $startsWith: '' } }) // throws: Empty value for operator 
 
 ## Availability
 
-Extended search is included in the **full build**. The **string** operators can also be added to the basic build:
-
-```js
-import Fuse from 'fuse.js/basic'
-import { ExtendedSearch } from 'fuse.js'
-
-Fuse.use(ExtendedSearch) // enables the string operators only
-```
-
-::: warning Object syntax requires the full build
-`Fuse.use(ExtendedSearch)` registers the **string** operators only. The [object syntax](#object-syntax) additionally depends on logical search, which the basic build excludes, so object queries on a basic build throw `Logical search is not available`. Use the full build (`fuse.js`) for object syntax.
-:::
+Extended search, including the [object syntax](#object-syntax), is included in the **full build** (`import Fuse from 'fuse.js'`). The basic build (`fuse.js/basic`) leaves it out to save size: there, `useExtendedSearch: true` throws `Extended search is not available`, and object queries throw `Logical search is not available`. If you need extended search, use the full build.
