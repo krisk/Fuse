@@ -26,6 +26,61 @@ describe('searcher cache invalidation on mutation', () => {
     expect(fuse._lastQuery).toBeNull()
   })
 
+  test('setCollection keeps searching the current documents if the index is invalid', () => {
+    const apple = { title: 'apple' }
+    const pear = { title: 'pear' }
+    const fuse = new Fuse([apple], options)
+    const index = fuse.getIndex()
+
+    expect(() => fuse.setCollection([pear], {})).toThrow("Incorrect 'index' type")
+    expect(fuse.getIndex()).toBe(index)
+    expect(fuse.search('').map(({ item }) => item)).toEqual([apple])
+    expect(fuse.search('apple').map(({ item }) => item)).toEqual([apple])
+
+    fuse.setCollection([pear], Fuse.createIndex(options.keys, [pear]))
+    expect(fuse.search('pear').map(({ item }) => item)).toEqual([pear])
+  })
+
+  test('setCollection keeps the previous results if a key getter throws', () => {
+    const failure = new Error('Title is unavailable')
+    const fuse = new Fuse([{ title: 'apple' }], {
+      keys: [
+        {
+          name: 'title',
+          getFn: ({ title }) => {
+            if (title === 'unavailable') throw failure
+            return title
+          }
+        }
+      ]
+    })
+    const previous = fuse.search('apple')
+
+    expect(() => fuse.setCollection([{ title: 'unavailable' }])).toThrow(failure)
+    expect(fuse.search('apple')).toEqual(previous)
+  })
+
+  test('setCollection keeps the old index and token results if tokenization throws', () => {
+    const failure = new Error('Cannot tokenize this title')
+    const apple = { title: 'apple pie' }
+    const banana = { title: 'banana bread' }
+    const fuse = new Fuse([apple, banana], {
+      ...options,
+      tokenize: (text) => {
+        if (text === 'unavailable') throw failure
+        return text.split(' ')
+      }
+    })
+    const index = fuse.getIndex()
+    const previousBanana = fuse.search('banana')
+    const previous = fuse.search('apple')
+
+    expect(() => fuse.setCollection([{ title: 'unavailable' }])).toThrow(failure)
+    expect(fuse.search('apple')).toEqual(previous)
+    expect(fuse.getIndex()).toBe(index)
+    expect(fuse.search('banana')).toEqual(previousBanana)
+  })
+
   test('add invalidates _lastSearcher', () => {
     const fuse = new Fuse([{ title: 'apple' }], options)
     fuse.search('apple')
