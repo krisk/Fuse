@@ -6,6 +6,40 @@ import Fuse from '../dist/fuse.mjs'
 // to underflow, and scores diverge between query forms.
 
 describe('key weight normalisation in scoring', () => {
+  test.each([NaN, Infinity, -Infinity])(
+    'rejects non-finite weight %s',
+    (weight) => {
+      const keys = [{ name: 'text', weight }]
+      expect(() => new Fuse([{ text: 'hello' }], { keys })).toThrow()
+      expect(() => Fuse.createIndex(keys, [{ text: 'hello' }])).toThrow()
+    }
+  )
+
+  test('preserves scores when finite weights overflow their sum', () => {
+    const docs = [
+      { title: 'other', author: 'hello' },
+      { title: 'hello', author: 'other' }
+    ]
+    const build = (weight) =>
+      new Fuse(docs, {
+        keys: [
+          { name: 'title', weight },
+          { name: 'author', weight: weight / 2 }
+        ],
+        includeScore: true,
+        threshold: 0
+      })
+    const expected = build(2).search('hello')
+    const actual = build(Number.MAX_VALUE).search('hello')
+    expect(actual.map((result) => result.refIndex)).toEqual(
+      expected.map((result) => result.refIndex)
+    )
+    actual.forEach((result, index) => {
+      expect(result.score).toBeGreaterThan(0)
+      expect(result.score).toBeCloseTo(expected[index].score, 12)
+    })
+  })
+
   describe('single key (always normalises to 1.0)', () => {
     test('weight:1 and weight:2 produce the same score', () => {
       const f1 = new Fuse([{ text: 'hello' }], {

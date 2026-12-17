@@ -42,7 +42,7 @@ export const MISSING_KEY_PROPERTY = (name: string): string =>
   `Missing ${name} property in key`
 
 export const INVALID_KEY_WEIGHT_VALUE = (key: string): string =>
-  `Property 'weight' in key '${key}' must be a positive integer`
+  `Property 'weight' in key '${key}' must be a finite positive number`
 
 export const FUSE_WORKER_UNSUPPORTED_FN_OPTION = (option: string): string =>
   `FuseWorker does not support function-valued option '${option}': ` +
