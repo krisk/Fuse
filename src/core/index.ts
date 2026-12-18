@@ -153,7 +153,13 @@ export default class Fuse<T> {
 
     this._ensureOwnIndex()
     this._docs.push(doc)
-    const record = this._myIndex.add(doc, this._docs.length - 1)
+    let record
+    try {
+      record = this._myIndex.add(doc, this._docs.length - 1)
+    } catch (error) {
+      this._docs.pop()
+      throw error
+    }
 
     // Skip inverted-index bookkeeping when no record was appended (blank
     // strings produce null). The previous code read `records[records.length-1]`
