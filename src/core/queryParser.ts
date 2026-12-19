@@ -145,7 +145,14 @@ export function parse(
     return node
   }
 
-  if (!isExpression(query)) {
+// A standalone $path/$val leaf must not be split by convertToExplicit;
+  // a $path with sibling keys still goes through it (and throws there).
+  const isStandalonePath =
+    isPath(query) &&
+    Object.keys(query).every(
+      (key) => key === KeyType.PATH || key === KeyType.PATTERN
+    )
+  if (!isExpression(query) && !isStandalonePath) {
     query = convertToExplicit(query)
   }
 
