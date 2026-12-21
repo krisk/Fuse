@@ -1223,14 +1223,19 @@ function createPatternAlphabet(pattern) {
 
 //#endregion
 //#region src/helpers/mergeIndices.ts
-function mergeIndices(indices) {
-	if (indices.length <= 1) return indices;
-	indices.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-	const merged = [indices[0]];
-	for (let i = 1, len = indices.length; i < len; i += 1) {
+function mergeIndices(lists, start = 0, end = lists.length) {
+	if (start === end) return [];
+	if (end - start === 1) return lists[start];
+	const mid = start + end >>> 1;
+	const left = mergeIndices(lists, start, mid);
+	const right = mergeIndices(lists, mid, end);
+	const merged = [];
+	let i = 0;
+	let j = 0;
+	while (i < left.length || j < right.length) {
+		const curr = j === right.length || i < left.length && left[i][0] <= right[j][0] ? left[i++] : right[j++];
 		const last = merged[merged.length - 1];
-		const curr = indices[i];
-		if (curr[0] <= last[1] + 1) last[1] = Math.max(last[1], curr[1]);
+		if (last && curr[0] <= last[1] + 1) last[1] = Math.max(last[1], curr[1]);
 		else merged.push(curr);
 	}
 	return merged;
@@ -1332,7 +1337,7 @@ var FuzzySearch = class {
 			});
 			if (isMatch) hasMatches = true;
 			totalScore += score;
-			if (isMatch && indices) allIndices.push(...indices);
+			if (isMatch && indices) allIndices.push(indices);
 		});
 		const result = {
 			isMatch: hasMatches,

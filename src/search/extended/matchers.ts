@@ -82,8 +82,13 @@ const matchers: MatcherDef[] = [
         }
 
         while ((index = text.indexOf(pattern, location)) > -1) {
-          location = index + patternLen
-          indices.push([index, location - 1])
+          const end = index + patternLen - 1
+          if (index === location && indices.length) {
+            indices[indices.length - 1][1] = end
+          } else {
+            indices.push([index, end])
+          }
+          location = end + 1
         }
 
         const isMatch = !!indices.length
