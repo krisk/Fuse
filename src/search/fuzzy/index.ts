@@ -146,7 +146,7 @@ export default class FuzzySearch {
       ignoreLocation
     } = this.options
 
-    const allIndices: RangeTuple[] = []
+    const allIndices: ReadonlyArray<RangeTuple>[] = []
     let totalScore = 0
     let hasMatches = false
 
@@ -168,7 +168,7 @@ export default class FuzzySearch {
       totalScore += score
 
       if (isMatch && indices) {
-        allIndices.push(...indices)
+        allIndices.push(indices)
       }
     })
 

@@ -91,7 +91,7 @@ export default class TokenSearch {
 
     text = this.normalize(text)
 
-    const allIndices: RangeTuple[] = []
+    const allIndices: ReadonlyArray<RangeTuple>[] = []
     let weightedScore = 0
     let maxPossibleScore = 0
     let matchedCount = 0
@@ -113,7 +113,7 @@ export default class TokenSearch {
         weightedScore += idf * (1 - result.score)
 
         if (result.indices) {
-          allIndices.push(...(result.indices as RangeTuple[]))
+          allIndices.push(result.indices)
         }
 
         if (this.combineAll) {
