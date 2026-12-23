@@ -321,6 +321,51 @@ describe('FuseWorker sharding', () => {
     fw.terminate()
   })
 
+  test('failed setCollection cannot leave a mix of old and new shards', async () => {
+    MockWorker.instances = []
+    const docs = ['old-a', 'old-b']
+    const fw = new FuseWorker(docs, {}, { numWorkers: 2 })
+    const original = await fw.search('')
+
+    // One worker accepts the new data before the other fails to clone it.
+    const second = MockWorker.instances[1]
+    const post = second.postMessage.bind(second)
+    second.postMessage = (msg) => {
+      if (msg.method === 'setCollection') {
+        second.postMessage = post
+        throw new DOMException('Cannot clone replacement', 'DataCloneError')
+      }
+      post(msg)
+    }
+
+    await expect(fw.setCollection(['new-a', 'new-b'])).rejects.toThrow(
+      'Cannot clone replacement'
+    )
+    expect(await fw.search('')).toEqual(original)
+    fw.terminate()
+    expect(await fw.search('')).toEqual(original)
+    fw.terminate()
+  })
+
+  test('an earlier failure does not roll back a later replacement', async () => {
+    MockWorker.instances = []
+    const fw = new FuseWorker(['old'], {}, { numWorkers: 2 })
+    await fw.search('')
+    const first = MockWorker.instances[0]
+    const post = first.postMessage.bind(first)
+    first.postMessage = () => {
+      first.postMessage = post
+      throw new Error('failed replacement')
+    }
+
+    const failed = fw.setCollection(['invalid'])
+    const latest = fw.setCollection(['latest'])
+    await expect(failed).rejects.toThrow('failed replacement')
+    await latest
+    expect((await fw.search('')).map((r) => r.item)).toEqual(['latest'])
+    fw.terminate()
+  })
+
   test('an in-flight search keeps its refIndex mapping during setCollection', async () => {
     MockWorker.instances = []
     DeferredSearchWorker.responses = []
