@@ -1,6 +1,7 @@
 import FuzzySearch from '../fuzzy'
 import { createAnalyzer } from './analyzer'
 import { mergeIndices } from '../../helpers/mergeIndices'
+import { remapIndices } from '../../helpers/remapIndices'
 import { stripDiacritics } from '../../helpers/diacritics'
 import Config from '../../core/config'
 import type { Analyzer } from './analyzer'
@@ -89,6 +90,7 @@ export default class TokenSearch {
       return { isMatch: false, score: 1 }
     }
 
+    const source = text
     text = this.normalize(text)
 
     const allIndices: RangeTuple[] = []
@@ -139,7 +141,9 @@ export default class TokenSearch {
     }
 
     if (this.options.includeMatches && allIndices.length) {
-      searchResult.indices = mergeIndices(allIndices)
+      searchResult.indices = mergeIndices(
+        remapIndices(allIndices, source, text, this.options)
+      )
     }
 
     // Report term coverage so the core loop can enforce record-level AND.
