@@ -3,6 +3,7 @@ import { MULTI_MATCH_TYPES, isInverse } from './matchers'
 import Config from '../../core/config'
 import { stripDiacritics } from '../../helpers/diacritics'
 import { mergeIndices } from '../../helpers/mergeIndices'
+import { remapIndices } from '../../helpers/remapIndices'
 import type { SearchResult, RangeTuple, FuseMatchAlgorithm } from '../../types'
 import type { Matcher } from './matchers'
 
@@ -97,6 +98,7 @@ export default class ExtendedSearch {
     }
 
     const { includeMatches, isCaseSensitive, ignoreDiacritics } = this.options
+    const source = text
 
     text = isCaseSensitive ? text : text.toLowerCase()
     text = ignoreDiacritics ? stripDiacritics(text) : text
@@ -156,7 +158,9 @@ export default class ExtendedSearch {
         }
 
         if (includeMatches) {
-          result.indices = mergeIndices(allIndices)
+          result.indices = mergeIndices(
+            remapIndices(allIndices, source, text, this.options)
+          )
         }
 
         return result
