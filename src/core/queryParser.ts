@@ -77,7 +77,10 @@ export function parse(
 
     const isQueryPath = isPath(query)
 
-    if (!isQueryPath && keys.length > 1 && !isExpression(query)) {
+    // Multiple keys are an implicit AND of one expression per key, even when
+    // some keys are $and/$or operators: { title: 'x', $or: [...] } must not
+    // silently drop the title leaf (or flatten both operators into one).
+    if (!isQueryPath && keys.length > 1) {
       return next(convertToExplicit(query))
     }
 
