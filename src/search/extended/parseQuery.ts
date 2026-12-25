@@ -19,9 +19,17 @@ function tokenize(pattern: string): string[] {
     while (i < len && pattern[i] === ' ') i++
     if (i >= len) break
 
-    // Scan past prefix characters (=, !, ^, ') to see if a quote follows
+    // Scan past a valid multi-match operator prefix (=, ', ^, !, !^) to see
+    // if a quote immediately follows; a quote inside a word (e.g. 12" laptop)
+    // is part of an unquoted token, not a phrase opener.
     let j = i
-    while (j < len && pattern[j] !== ' ' && pattern[j] !== '"') j++
+    const ch = pattern[j]
+    if (ch === '=' || ch === "'" || ch === '^') {
+      j++
+    } else if (ch === '!') {
+      j++
+      if (j < len && pattern[j] === '^') j++
+    }
 
     if (j < len && pattern[j] === '"') {
       // Multi-match token: prefix + "content" (possibly with inner quotes)
