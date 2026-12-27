@@ -56,6 +56,28 @@ Search speed depends on:
 
 The index stores a reference to each indexed text plus a few numbers per value, so it grows with your data. With 3 keys and about 30 words per item, expect roughly 1.2 MB per 10,000 items (about 12 MB at 100k), not counting the documents themselves. Token search adds an inverted index on top (about 24 MB in total at 100k). If memory is a concern, index fewer keys, and only enable `useTokenSearch` when you need multi-word queries.
 
+## Untrusted input
+
+`search()` runs synchronously, and its cost grows with the length of the query times the size of the collection. That's normal for fuzzy search, but it means a very long query can tie up the CPU: with 20,000 items and 2 keys, a 20,000-character query takes a couple of seconds, and a 100 KB one takes more than ten. In Node.js that blocks the event loop; in a browser it freezes the tab.
+
+If queries come from people you don't control, such as a public search endpoint:
+
+- **Cap the query length** before calling `search()`. No real search box needs more than a few hundred characters:
+
+  ```js
+  const MAX_QUERY_LENGTH = 256
+
+  if (query.length > MAX_QUERY_LENGTH) {
+    // reject the request, or return no results
+  }
+  ```
+
+- **Keep large collections off the main thread.** In Node.js, search in a worker thread or a separate process: a request timeout can't interrupt JavaScript that's already running. In the browser, use [`FuseWorker`](/web-workers).
+- **Rate-limit search** like any other endpoint that does real work.
+- **Don't send unbounded queries to `matchAlgorithm: 'bitap'`.** It rescans each text once per allowed typo, so it's much slower on long patterns.
+
+`limit` doesn't reduce this work: Fuse still scores every item to find the best matches.
+
 ## Guidelines
 
 ::: tip New in v7.6.0
