@@ -2088,10 +2088,12 @@ Fuse.parseIndex = parseIndex;
 Fuse.config = Config;
 Fuse.match = function(pattern, text, options) {
 	if (options && options.useTokenSearch) throw new Error(FUSE_MATCH_TOKEN_SEARCH_UNSUPPORTED);
-	return createSearcher(pattern, {
+	const matchOptions = {
 		...Config,
 		...options
-	}).searchIn(text);
+	};
+	if (matchOptions.useExtendedSearch) throw new Error(EXTENDED_SEARCH_UNAVAILABLE);
+	return createSearcher(pattern, matchOptions).searchIn(text);
 };
 Fuse.parseQuery = parse;
 Fuse.use = function(...plugins) {

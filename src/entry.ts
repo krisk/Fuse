@@ -25,7 +25,11 @@ Fuse.match = function (pattern: string, text: string, options?: any) {
   if (options && options.useTokenSearch) {
     throw new Error(ErrorMsg.FUSE_MATCH_TOKEN_SEARCH_UNSUPPORTED)
   }
-  const searcher = createSearcher(pattern, { ...Config, ...options })
+  const matchOptions = { ...Config, ...options }
+  if (!process.env.EXTENDED_SEARCH_ENABLED && matchOptions.useExtendedSearch) {
+    throw new Error(ErrorMsg.EXTENDED_SEARCH_UNAVAILABLE)
+  }
+  const searcher = createSearcher(pattern, matchOptions)
   return searcher.searchIn(text)
 }
 

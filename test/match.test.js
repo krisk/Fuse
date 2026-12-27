@@ -62,6 +62,14 @@ describe('Fuse.match', () => {
     })
   })
 
+  test('throws rather than treating extended search as fuzzy in the basic build', () => {
+    const options = { useExtendedSearch: true }
+    expect(Fuse.match('!expired', 'active', options).isMatch).toBe(true)
+    expect(() => FuseBasic.match('!expired', 'active', options)).toThrowError(
+      ErrorMsg.EXTENDED_SEARCH_UNAVAILABLE
+    )
+  })
+
   // Token search needs corpus-level statistics (df, fieldCount) that a one-off
   // string comparison can't provide. Both builds must reject it explicitly —
   // the full build used to crash with an opaque TypeError, the basic build
