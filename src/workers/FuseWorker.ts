@@ -342,7 +342,9 @@ export default class FuseWorker<T> {
   }
 
   async setCollection(docs: ReadonlyArray<T>): Promise<void> {
-    this._docs = docs.slice()
+    const previous = this._docs
+    const replacement = docs.slice()
+    this._docs = replacement
 
     if (!this._shards) {
       this._initPromise = null
@@ -365,7 +367,18 @@ export default class FuseWorker<T> {
       tasks.push(this._call(shards[i].worker, 'setCollection', [chunk]))
     }
 
-    await Promise.all(tasks)
+    try {
+      await Promise.all(tasks)
+    } catch (error) {
+      // Some workers may already have replaced their collection. Rebuild
+      // lazily, unless a newer setCollection has taken over these shards.
+      if (this._docs === replacement && this._shards === shards) {
+        this._docs = previous
+        this._initPromise = null
+        this._discardShards(error)
+      }
+      throw error
+    }
   }
 
   terminate(): void {
