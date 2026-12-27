@@ -244,12 +244,18 @@ export default class FuseWorker<T> {
     await Promise.all(initPromises)
   }
 
-  private _call(worker: Worker, method: string, args: any[]): Promise<any> {
+  private _call(
+    worker: Worker,
+    method: string,
+    args: any[],
+    onPosted?: () => void
+  ): Promise<any> {
     const id = this._nextId++
     return new Promise((resolve, reject) => {
       this._pending.set(id, { resolve, reject })
       try {
         worker.postMessage({ id, method, args })
+        onPosted?.()
       } catch (error) {
         this._pending.delete(id)
         reject(error)
@@ -332,13 +338,14 @@ export default class FuseWorker<T> {
 
     const shards = this._shards!
     const shard = shards[this._addCursor % shards.length]
-    this._addCursor += 1
 
-    const globalIdx = this._docs.length
-    this._docs.push(doc)
-    shard.globalIndices.push(globalIdx)
-
-    await this._call(shard.worker, 'add', [doc])
+    // Record only successfully posted additions, in send order. Waiting for
+    // replies would let concurrent adds on different workers reorder indices.
+    await this._call(shard.worker, 'add', [doc], () => {
+      this._addCursor += 1
+      shard.globalIndices.push(this._docs.length)
+      this._docs.push(doc)
+    })
   }
 
   async setCollection(docs: ReadonlyArray<T>): Promise<void> {

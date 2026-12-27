@@ -135,7 +135,7 @@ var FuseWorker = class FuseWorker {
 		}
 		await Promise.all(initPromises);
 	}
-	_call(worker, method, args) {
+	_call(worker, method, args, onPosted) {
 		const id = this._nextId++;
 		return new Promise((resolve, reject) => {
 			this._pending.set(id, {
@@ -148,6 +148,7 @@ var FuseWorker = class FuseWorker {
 					method,
 					args
 				});
+				onPosted?.();
 			} catch (error) {
 				this._pending.delete(id);
 				reject(error);
@@ -194,11 +195,11 @@ var FuseWorker = class FuseWorker {
 		await this._ensureInit();
 		const shards = this._shards;
 		const shard = shards[this._addCursor % shards.length];
-		this._addCursor += 1;
-		const globalIdx = this._docs.length;
-		this._docs.push(doc);
-		shard.globalIndices.push(globalIdx);
-		await this._call(shard.worker, "add", [doc]);
+		await this._call(shard.worker, "add", [doc], () => {
+			this._addCursor += 1;
+			shard.globalIndices.push(this._docs.length);
+			this._docs.push(doc);
+		});
 	}
 	async setCollection(docs) {
 		this._docs = docs.slice();

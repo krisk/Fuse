@@ -195,6 +195,48 @@ describe('FuseWorker sharding', () => {
     fw.terminate()
   })
 
+  test('an add that fails to clone does not shift later results', async () => {
+    MockWorker.instances = []
+    globalThis.Worker = class extends MockWorker {
+      postMessage(msg) {
+        super.postMessage(structuredClone(msg))
+      }
+    }
+    const fw = new FuseWorker(
+      [{ title: 'alpha' }],
+      { keys: ['title'] },
+      { numWorkers: 2 }
+    )
+    try {
+      await expect(
+        fw.add({ title: 'invalid', callback: () => {} })
+      ).rejects.toMatchObject({ name: 'DataCloneError' })
+
+      const expected = [
+        { item: { title: 'alpha' }, refIndex: 0 },
+        { item: { title: 'beta' }, refIndex: 1 },
+        { item: { title: 'gamma' }, refIndex: 2 }
+      ]
+      const [, , results] = await Promise.all([
+        fw.add({ title: 'beta' }),
+        fw.add({ title: 'gamma' }),
+        fw.search('')
+      ])
+      expect(results).toEqual(expected)
+      // The rejected add must not consume the first worker's turn.
+      expect(MockWorker.instances[0]._fuse.search('')).toEqual(
+        expected.slice(0, 2)
+      )
+
+      // Reinitializing sends the full collection to the workers again.
+      fw.terminate()
+      expect(await fw.search('')).toEqual(expected)
+    } finally {
+      fw.terminate()
+      globalThis.Worker = MockWorker
+    }
+  })
+
   test.each([null, undefined])(
     'add(%s) before initialization does not spawn workers',
     async (doc) => {
