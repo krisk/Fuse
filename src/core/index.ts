@@ -116,33 +116,35 @@ export default class Fuse<T> {
   }
 
   setCollection(docs: ReadonlyArray<T>, index?: FuseIndex<T>): void {
-    this._docs = docs as T[]
-
     if (index && !(index instanceof FuseIndex)) {
       throw new Error(ErrorMsg.INCORRECT_INDEX_TYPE)
     }
 
-    this._ownsIndex = !index
-    this._myIndex =
+    const nextIndex =
       index ||
-      createIndex(this.options.keys, this._docs, {
+      createIndex(this.options.keys, docs, {
         getFn: this.options.getFn,
         fieldNormWeight: this.options.fieldNormWeight
       })
 
+    let nextInvertedIndex = this._invertedIndex
     if (this.options.useTokenSearch) {
       const analyzer = createAnalyzer({
         isCaseSensitive: this.options.isCaseSensitive,
         ignoreDiacritics: this.options.ignoreDiacritics,
         tokenize: this.options.tokenize
       })
-      this._invertedIndex = buildInvertedIndexFromColumns(
-        this._myIndex,
-        this._myIndex.keys.length,
+      nextInvertedIndex = buildInvertedIndexFromColumns(
+        nextIndex,
+        nextIndex.keys.length,
         analyzer
       )
     }
 
+    this._docs = docs as T[]
+    this._ownsIndex = !index
+    this._myIndex = nextIndex
+    this._invertedIndex = nextInvertedIndex
     this._invalidateSearcherCache()
   }
 
