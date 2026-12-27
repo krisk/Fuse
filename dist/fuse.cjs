@@ -1540,7 +1540,12 @@ function tokenize(pattern) {
 		while (i < len && pattern[i] === " ") i++;
 		if (i >= len) break;
 		let j = i;
-		while (j < len && pattern[j] !== " " && pattern[j] !== "\"") j++;
+		const ch = pattern[j];
+		if (ch === "=" || ch === "'" || ch === "^") j++;
+		else if (ch === "!") {
+			j++;
+			if (j < len && pattern[j] === "^") j++;
+		}
 		if (j < len && pattern[j] === "\"") {
 			j++;
 			while (j < len) {

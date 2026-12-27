@@ -362,3 +362,85 @@ describe('Extended search with line terminators in the query', () => {
     expect(hits).toEqual([])
   })
 })
+
+describe('Extended search with mid-word double quotes', () => {
+  const list = [
+    { title: '12" pro laptop' },
+    { title: '12" tablet' },
+    { title: '24" 4K monitor' },
+    { title: 'laptop 12" sleeve' },
+    { title: '24" monitor with 12" stand' }
+  ]
+
+  test('splits AND terms when an unquoted token contains a quote (e.g. 12" laptop)', () => {
+    const matchers = parseQuery("'12\" 'laptop", {})
+    expect(matchers[0]).toHaveLength(2)
+
+    const fuse = new Fuse(list, {
+      useExtendedSearch: true,
+      keys: ['title']
+    })
+
+    const hits = fuse.search("'12\" 'laptop").map((r) => r.item.title)
+    expect(hits).toEqual(['12" pro laptop', 'laptop 12" sleeve'])
+  })
+
+  test('applies operators on following terms after a mid-word quote', () => {
+    const fuse = new Fuse(list, {
+      useExtendedSearch: true,
+      keys: ['title']
+    })
+
+    // Include + inverse exclusion
+    const notTablet = fuse.search('\'12" !tablet').map((r) => r.item.title)
+    expect(notTablet).toEqual([
+      '12" pro laptop',
+      'laptop 12" sleeve',
+      '24" monitor with 12" stand'
+    ])
+
+    // Prefix + suffix around a mid-word quote
+    const prefixSuffix = fuse.search('^12" laptop$').map((r) => r.item.title)
+    expect(prefixSuffix).toEqual(['12" pro laptop'])
+
+    // Inverse prefix + include
+    const invPrefix = fuse.search('!^12" \'12"').map((r) => r.item.title)
+    expect(invPrefix).toEqual([
+      'laptop 12" sleeve',
+      '24" monitor with 12" stand'
+    ])
+  })
+
+  test('does not merge across multiple mid-word quotes in one query', () => {
+    const matchers = parseQuery("'12\" 'stand '24\" 'monitor", {})
+    expect(matchers[0]).toHaveLength(4)
+
+    const fuse = new Fuse(list, {
+      useExtendedSearch: true,
+      keys: ['title']
+    })
+    const hits = fuse
+      .search("'12\" 'stand '24\" 'monitor")
+      .map((r) => r.item.title)
+    expect(hits).toEqual(['24" monitor with 12" stand'])
+  })
+
+  test('allows mixing mid-word quotes with quoted phrase tokens', () => {
+    const fuse = new Fuse(list, {
+      useExtendedSearch: true,
+      keys: ['title']
+    })
+
+    const hits = fuse.search('\'12" \'"pro laptop"').map((r) => r.item.title)
+    expect(hits).toEqual(['12" pro laptop'])
+
+    const invPhrase = fuse
+      .search('\'12" !"pro laptop"')
+      .map((r) => r.item.title)
+    expect(invPhrase).toEqual([
+      '12" tablet',
+      'laptop 12" sleeve',
+      '24" monitor with 12" stand'
+    ])
+  })
+})
