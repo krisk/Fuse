@@ -106,7 +106,7 @@ const fuse = new Fuse(docs, {
 
 ### Extended Search
 
-Use operators for precise control: exact match (`=`), prefix (`^`), suffix (`!`), and more. Enable with `useExtendedSearch: true`.
+Use operators for precise control: exact match (`=`), prefix (`^`), suffix (`$`), and exclusion (`!`). Enable with `useExtendedSearch: true`.
 
 ```js
 const fuse = new Fuse(list, {
@@ -114,8 +114,9 @@ const fuse = new Fuse(list, {
   keys: ['title']
 })
 
-fuse.search('=exact match') // exact match
+fuse.search('="exact match"') // exact match
 fuse.search('^prefix') // starts with
+fuse.search('suffix$') // ends with
 fuse.search('!term') // does not include
 ```
 
