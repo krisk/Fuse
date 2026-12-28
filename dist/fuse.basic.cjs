@@ -1387,7 +1387,7 @@ function parse(query, options, { auto = true } = {}) {
 		}
 		const keys = Object.keys(query);
 		const isQueryPath = isPath(query);
-		if (!isQueryPath && keys.length > 1 && !isExpression(query)) return next(convertToExplicit(query));
+		if (!isQueryPath && keys.length > 1) return next(convertToExplicit(query));
 		if (isLeaf(query)) {
 			const key = isQueryPath ? query[KeyType.PATH] : keys[0];
 			const value = isQueryPath ? query[KeyType.PATTERN] : query[key];

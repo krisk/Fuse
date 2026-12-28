@@ -296,3 +296,46 @@ describe('Searching using logical OR with same query across fields', () => {
     })
   })
 })
+
+describe('Logical query with operator siblings', () => {
+  const list = [
+    { title: 'hello world', author: 'foo' },
+    { title: 'hello there', author: 'bar' },
+    { title: 'world peace', author: 'foo' }
+  ]
+  const fuse = new Fuse(list, { keys: ['title', 'author'] })
+
+  test('a field leaf next to $and is ANDed, not dropped', () => {
+    const result = fuse.search({
+      title: "'peace",
+      $and: [{ author: "'foo" }]
+    })
+    expect(idx(result)).toEqual([2])
+  })
+
+  test('a field leaf next to $or is ANDed with the $or group', () => {
+    const result = fuse.search({
+      author: "'foo",
+      $or: [{ title: "'there" }, { title: "'peace" }]
+    })
+    expect(idx(result)).toEqual([2])
+  })
+
+  test('$and and $or siblings are ANDed as separate groups', () => {
+    const result = fuse.search({
+      $and: [{ title: "'hello" }],
+      $or: [{ title: "'peace" }, { author: "'bar" }]
+    })
+    expect(idx(result)).toEqual([1])
+  })
+
+  test('operator siblings nested inside $or keep their meaning', () => {
+    const result = fuse.search({
+      $or: [
+        { title: "'peace", $and: [{ author: "'bar" }] },
+        { title: "'there" }
+      ]
+    })
+    expect(idx(result)).toEqual([1])
+  })
+})
