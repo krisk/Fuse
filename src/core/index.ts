@@ -47,7 +47,7 @@ interface HeapSearchOptions {
 
 export default class Fuse<T> {
   options: Required<IFuseOptions<T>>
-  _keyStore: KeyStore
+  _keyStore!: KeyStore
   _docs: T[]
   _myIndex: FuseIndex<T>
   // False when the index was passed in (new Fuse(docs, opts, index) or
@@ -89,8 +89,6 @@ export default class Fuse<T> {
       throw new Error(ErrorMsg.TOKEN_SEARCH_UNAVAILABLE)
     }
 
-    this._keyStore = new KeyStore(this.options.keys)
-
     this._docs = docs as T[]
     this._myIndex = null as any
     this._ownsIndex = true
@@ -122,10 +120,19 @@ export default class Fuse<T> {
       throw new Error(ErrorMsg.INCORRECT_INDEX_TYPE)
     }
 
+    // A pre-built index can supply the keys on its own. Normalize its raw
+    // weights for scoring without modifying a potentially shared index.
+    const { keys } = this.options
+    this._keyStore = new KeyStore(
+      index && !keys.length
+        ? index.keys.map(({ src, weight }) => ({ name: src, weight }))
+        : keys
+    )
+
     this._ownsIndex = !index
     this._myIndex =
       index ||
-      createIndex(this.options.keys, this._docs, {
+      createIndex(keys, this._docs, {
         getFn: this.options.getFn,
         fieldNormWeight: this.options.fieldNormWeight
       })

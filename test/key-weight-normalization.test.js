@@ -99,6 +99,44 @@ describe('key weight normalisation in scoring', () => {
     })
   })
 
+  describe('pre-built index without options.keys', () => {
+    const docs = [
+      { title: 'omega', author: 'alpha' },
+      { title: 'alpha', author: 'omega' }
+    ]
+    const keys = [
+      { name: 'title', weight: 100 },
+      { name: 'author', weight: 50 }
+    ]
+    const options = { includeScore: true, includeMatches: true, threshold: 0 }
+
+    test('a saved index preserves the top hit and score', () => {
+      const saved = Fuse.createIndex(keys, docs).serialize()
+      const index = Fuse.parseIndex(JSON.parse(JSON.stringify(saved)))
+      const fuse = new Fuse(docs, options, index)
+      const inline = new Fuse(docs, { ...options, keys })
+
+      const hits = fuse.search('alpha', { limit: 1 })
+      expect(hits[0].refIndex).toBe(1)
+      expect(hits).toEqual(inline.search('alpha', { limit: 1 }))
+    })
+
+    test('keyed logical queries use the current collection weights', () => {
+      const index = Fuse.createIndex(keys, docs)
+      const fuse = new Fuse(docs, options, index)
+      const replacement = [
+        { name: 'title', weight: 1 },
+        { name: 'author', weight: 2 }
+      ]
+      fuse.setCollection(docs, Fuse.createIndex(replacement, docs))
+      const inline = new Fuse(docs, { ...options, keys: replacement })
+
+      expect(fuse.search({ title: 'alpha' })).toEqual(
+        inline.search({ title: 'alpha' })
+      )
+    })
+  })
+
   describe('pre-built index whose key order differs from options.keys', () => {
     test('weights and reported keys stay aligned to their values', () => {
       const docs = [{ title: 'alpha', author: 'omega' }]

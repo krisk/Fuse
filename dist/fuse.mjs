@@ -2222,7 +2222,6 @@ var Fuse = class {
 		};
 		if (this.options.useExtendedSearch && false);
 		if (this.options.useTokenSearch && false);
-		this._keyStore = new KeyStore(this.options.keys);
 		this._docs = docs;
 		this._myIndex = null;
 		this._ownsIndex = true;
@@ -2244,8 +2243,13 @@ var Fuse = class {
 	setCollection(docs, index) {
 		this._docs = docs;
 		if (index && !(index instanceof FuseIndex)) throw new Error(INCORRECT_INDEX_TYPE);
+		const { keys } = this.options;
+		this._keyStore = new KeyStore(index && !keys.length ? index.keys.map(({ src, weight }) => ({
+			name: src,
+			weight
+		})) : keys);
 		this._ownsIndex = !index;
-		this._myIndex = index || createIndex$1(this.options.keys, this._docs, {
+		this._myIndex = index || createIndex$1(keys, this._docs, {
 			getFn: this.options.getFn,
 			fieldNormWeight: this.options.fieldNormWeight
 		});
