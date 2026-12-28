@@ -59,7 +59,7 @@ const INVALID_FIELD_QUERY = (key, reason) => `Invalid field query for key '${key
 const OBJECT_QUERY_UNAVAILABLE = "Object query syntax is not available in this build";
 const PATTERN_LENGTH_TOO_LARGE = (max) => `Pattern length exceeds max of ${max}.`;
 const MISSING_KEY_PROPERTY = (name) => `Missing ${name} property in key`;
-const INVALID_KEY_WEIGHT_VALUE = (key) => `Property 'weight' in key '${key}' must be a positive integer`;
+const INVALID_KEY_WEIGHT_VALUE = (key) => `Property 'weight' in key '${key}' must be a finite positive number`;
 const FUSE_MATCH_TOKEN_SEARCH_UNSUPPORTED = "Fuse.match does not support useTokenSearch: token search requires corpus-level statistics (df, fieldCount) that a one-off string comparison does not have. Use new Fuse(...).search(...) instead.";
 
 //#endregion
@@ -76,6 +76,14 @@ var KeyStore = class {
 			this._keyMap[obj.id] = obj;
 			totalWeight += obj.weight;
 		});
+		if (!Number.isFinite(totalWeight)) {
+			const maxWeight = this._keys.reduce((max, key) => Math.max(max, key.weight), 0);
+			totalWeight = 0;
+			this._keys.forEach((key) => {
+				key.weight /= maxWeight;
+				totalWeight += key.weight;
+			});
+		}
 		this._keys.forEach((key) => {
 			key.weight /= totalWeight;
 		});
@@ -106,7 +114,7 @@ function createKey(key) {
 		src = name;
 		if (hasOwn.call(key, "weight") && key.weight !== void 0) {
 			weight = key.weight;
-			if (weight <= 0) throw new Error(INVALID_KEY_WEIGHT_VALUE(createKeyId(name)));
+			if (!Number.isFinite(weight) || weight <= 0) throw new Error(INVALID_KEY_WEIGHT_VALUE(createKeyId(name)));
 		}
 		path = createKeyPath(name);
 		id = createKeyId(name);

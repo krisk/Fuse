@@ -23,6 +23,20 @@ export default class KeyStore {
       totalWeight += obj.weight
     })
 
+    // Finite individual weights can still overflow when summed. Rescale only
+    // in that case, leaving ordinary weights and their rounding unchanged.
+    if (!Number.isFinite(totalWeight)) {
+      const maxWeight = this._keys.reduce(
+        (max, key) => Math.max(max, key.weight),
+        0
+      )
+      totalWeight = 0
+      this._keys.forEach((key) => {
+        key.weight /= maxWeight
+        totalWeight += key.weight
+      })
+    }
+
     // Normalize weights so that their sum is equal to 1
     this._keys.forEach((key) => {
       key.weight /= totalWeight
@@ -45,8 +59,8 @@ export function createKey(key: FuseOptionKey<any>): KeyObject {
   let src: string | string[] | null = null
   let weight: number = 1
   let getFn:
-    | ((obj: any) => ReadonlyArray<string> | string | null | undefined)
-    | null = null
+    ((obj: any) => ReadonlyArray<string> | string | null | undefined) | null =
+    null
 
   if (isString(key) || isArray(key)) {
     src = key
@@ -63,7 +77,7 @@ export function createKey(key: FuseOptionKey<any>): KeyObject {
     if (hasOwn.call(key, 'weight') && key.weight !== undefined) {
       weight = key.weight
 
-      if (weight <= 0) {
+      if (!Number.isFinite(weight) || weight <= 0) {
         throw new Error(ErrorMsg.INVALID_KEY_WEIGHT_VALUE(createKeyId(name)))
       }
     }
