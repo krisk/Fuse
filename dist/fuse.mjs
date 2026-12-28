@@ -1222,14 +1222,19 @@ function createPatternAlphabet(pattern) {
 
 //#endregion
 //#region src/helpers/mergeIndices.ts
-function mergeIndices(indices) {
-	if (indices.length <= 1) return indices;
-	indices.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-	const merged = [indices[0]];
-	for (let i = 1, len = indices.length; i < len; i += 1) {
+function mergeIndices(lists, start = 0, end = lists.length) {
+	if (start === end) return [];
+	if (end - start === 1) return lists[start];
+	const mid = start + end >>> 1;
+	const left = mergeIndices(lists, start, mid);
+	const right = mergeIndices(lists, mid, end);
+	const merged = [];
+	let i = 0;
+	let j = 0;
+	while (i < left.length || j < right.length) {
+		const curr = j === right.length || i < left.length && left[i][0] <= right[j][0] ? left[i++] : right[j++];
 		const last = merged[merged.length - 1];
-		const curr = indices[i];
-		if (curr[0] <= last[1] + 1) last[1] = Math.max(last[1], curr[1]);
+		if (last && curr[0] <= last[1] + 1) last[1] = Math.max(last[1], curr[1]);
 		else merged.push(curr);
 	}
 	return merged;
@@ -1331,7 +1336,7 @@ var FuzzySearch = class {
 			});
 			if (isMatch) hasMatches = true;
 			totalScore += score;
-			if (isMatch && indices) allIndices.push(...indices);
+			if (isMatch && indices) allIndices.push(indices);
 		});
 		const result = {
 			isMatch: hasMatches,
@@ -1382,8 +1387,10 @@ const matchers = [
 					indices
 				};
 				while ((index = text.indexOf(pattern, location)) > -1) {
-					location = index + patternLen;
-					indices.push([index, location - 1]);
+					const end = index + patternLen - 1;
+					if (index === location && indices.length) indices[indices.length - 1][1] = end;
+					else indices.push([index, end]);
+					location = end + 1;
 				}
 				const isMatch = !!indices.length;
 				return {
@@ -1664,8 +1671,8 @@ var ExtendedSearch = class ExtendedSearch {
 					numMatches += 1;
 					totalScore += score;
 					if (isInverse(matcher.type)) hasInverse = true;
-					if (includeMatches) if (MULTI_MATCH_TYPES.has(matcher.type)) allIndices.push(...indices);
-					else allIndices.push(indices);
+					if (includeMatches && indices) if (MULTI_MATCH_TYPES.has(matcher.type)) allIndices.push(indices);
+					else allIndices.push([indices]);
 				} else {
 					totalScore = 0;
 					numMatches = 0;
@@ -2188,7 +2195,7 @@ var TokenSearch = class {
 			if (result.isMatch) {
 				matchedCount++;
 				weightedScore += idf * (1 - result.score);
-				if (result.indices) allIndices.push(...result.indices);
+				if (result.indices) allIndices.push(result.indices);
 				if (this.combineAll) if (this.useMask) matchedMask |= 1 << i;
 				else matchedTerms.add(i);
 			}

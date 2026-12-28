@@ -102,7 +102,7 @@ export default class ExtendedSearch {
     text = ignoreDiacritics ? stripDiacritics(text) : text
 
     let numMatches = 0
-    const allIndices: RangeTuple[] = []
+    const allIndices: ReadonlyArray<RangeTuple>[] = []
     let totalScore = 0
     let hasInverse = false
 
@@ -128,11 +128,11 @@ export default class ExtendedSearch {
             hasInverse = true
           }
 
-          if (includeMatches) {
+          if (includeMatches && indices) {
             if (MULTI_MATCH_TYPES.has(matcher.type)) {
-              allIndices.push(...(indices as unknown as RangeTuple[]))
+              allIndices.push(indices)
             } else {
-              allIndices.push(indices as unknown as RangeTuple)
+              allIndices.push([indices as unknown as RangeTuple])
             }
           }
         } else {
