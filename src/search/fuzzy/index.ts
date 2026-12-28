@@ -5,6 +5,7 @@ import createPatternAlphabet, {
 } from './createPatternAlphabet'
 import { MAX_BITS } from './constants'
 import { mergeIndices } from '../../helpers/mergeIndices'
+import { remapIndices } from '../../helpers/remapIndices'
 import Config from '../../core/config'
 import { stripDiacritics } from '../../helpers/diacritics'
 import type { SearchResult, RangeTuple, FuseMatchAlgorithm } from '../../types'
@@ -112,6 +113,7 @@ export default class FuzzySearch {
 
   searchIn(text: string): SearchResult {
     const { isCaseSensitive, ignoreDiacritics, includeMatches } = this.options
+    const source = text
 
     text = isCaseSensitive ? text : text.toLowerCase()
     text = ignoreDiacritics ? stripDiacritics(text) : text
@@ -130,7 +132,7 @@ export default class FuzzySearch {
       }
 
       if (includeMatches) {
-        result.indices = [[0, text.length - 1]]
+        result.indices = [[0, source.length - 1]]
       }
 
       return result
@@ -178,7 +180,9 @@ export default class FuzzySearch {
     }
 
     if (hasMatches && includeMatches) {
-      result.indices = mergeIndices(allIndices)
+      result.indices = mergeIndices(
+        remapIndices(allIndices, source, text, this.options)
+      )
     }
 
     return result
