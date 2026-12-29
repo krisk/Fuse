@@ -145,7 +145,7 @@ export function parse(
     return node
   }
 
-// A standalone $path/$val leaf must not be split by convertToExplicit;
+    // A standalone $path/$val leaf must not be split by convertToExplicit;
   // a $path with sibling keys still goes through it (and throws there).
   const isStandalonePath =
     isPath(query) &&
