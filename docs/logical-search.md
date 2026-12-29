@@ -19,12 +19,19 @@ const result = fuse.search({
 
 ## `$or`
 
-Returns documents that match **any** clause. Uses short-circuit evaluation — if the first expression is true, remaining expressions are skipped.
+Returns documents that match **any** clause. Fuse evaluates every clause, even after a match. Matches from all clauses contribute to the score. With `includeMatches` enabled, you can see which fields matched.
 
 ```js
-const result = fuse.search({
-  $or: [{ author: 'abc' }, { author: 'def' }]
+const fuse = new Fuse([{ title: 'Wood carving', author: 'Wood' }], {
+  keys: ['title', 'author'],
+  includeMatches: true
 })
+
+const [result] = fuse.search({
+  $or: [{ title: 'wood' }, { author: 'wood' }]
+})
+
+result.matches.map((match) => match.key) // ['title', 'author']
 ```
 
 ## Nesting
