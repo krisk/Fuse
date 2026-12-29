@@ -63,6 +63,30 @@ describe('Search with limit', () => {
     )
   })
 
+  test.each([-1, -0.5, 0, 0.5, 2.9, 8, 100, Infinity, NaN])(
+    'blank query with limit=%s respects slice semantics',
+    (limit) => {
+      const all = fuse.search('')
+      const expected = limit > -1 ? all.slice(0, limit) : all
+      expect(fuse.search('', { limit })).toStrictEqual(expected)
+    }
+  )
+
+  test('blank queries preserve holes and skip reads past the limit', () => {
+    const docs = books.slice()
+    delete docs[1]
+    const sparse = new Fuse(docs)
+    const read = vi.fn(() => books[3])
+    Object.defineProperty(docs, 3, { get: read })
+
+    const results = sparse.search(' \t', { limit: 3 })
+    expect(read).not.toHaveBeenCalled()
+    expect(results).toHaveLength(3)
+    expect(1 in results).toBe(false)
+    expect(results[2].refIndex).toBe(2)
+    expect(results[2].item).toBe(books[2])
+  })
+
   test('limit keeps the tie-break winner when scores tie', () => {
     const tied = new Fuse(['matchX', 'matchY', 'matchZ', 'match'], {
       threshold: 0.6
