@@ -384,12 +384,21 @@ describe('Object query — remaining grammar/regression cases', () => {
     )
   })
 
-  test('standalone top-level $path with object $val throws (pre-existing)', () => {
-    // Scoped out: the outer convertToExplicit splits $path/$val before
-    // the isPath check, so a standalone $path leaf throws — for string $val too.
+  test('standalone top-level $path leaf works', () => {
     const fx = new Fuse(list, { keys: ['text'], useExtendedSearch: true })
+    const byString = fx.search({ $path: ['text'], $val: 'hello' })
+    expect(byString.map((r) => r.item.text)).toContain('hello')
+    const byObject = fx.search({
+      $path: ['text'],
+      $val: { $startsWith: 'hello' }
+    })
+    expect(byObject.map((r) => r.item.text)).toEqual(
+      expect.arrayContaining(['hello world', 'hello there', 'hello'])
+    )
+    expect(byObject.map((r) => r.item.text)).not.toContain('goodbye world')
+    // Sibling keys next to $path/$val are not silently ignored.
     expect(() =>
-      fx.search({ $path: ['text'], $val: { $startsWith: 'hello' } })
+      fx.search({ $path: ['text'], $val: 'hello', text: 'goodbye' })
     ).toThrow()
   })
 
