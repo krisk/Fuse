@@ -258,16 +258,13 @@ export default class Fuse<T> {
       ignoreFieldNorm
     } = this.options
 
-    // Empty string query returns all docs (useful for search UIs)
+    // Blank queries keep collection order, so only map the requested prefix.
     if (isString(query) && !query.trim()) {
-      let docs: FuseResult<T>[] = this._docs.map((item, idx) => ({
-        item,
-        refIndex: idx
-      }))
-      if (isNumber(limit) && limit > -1) {
-        docs = docs.slice(0, limit)
-      }
-      return docs
+      const docs =
+        isNumber(limit) && limit > -1 && limit < this._docs.length
+          ? this._docs.slice(0, limit)
+          : this._docs
+      return docs.map((item, refIndex) => ({ item, refIndex }))
     }
 
     // The heap selects a sorted top-N, so it only applies when sorting is on.

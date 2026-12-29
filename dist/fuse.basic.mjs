@@ -1875,14 +1875,10 @@ var Fuse = class {
 	search(query, options) {
 		const { limit = -1 } = options || {};
 		const { includeMatches, includeScore, shouldSort, sortFn, ignoreFieldNorm } = this.options;
-		if (isString(query) && !query.trim()) {
-			let docs = this._docs.map((item, idx) => ({
-				item,
-				refIndex: idx
-			}));
-			if (isNumber(limit) && limit > -1) docs = docs.slice(0, limit);
-			return docs;
-		}
+		if (isString(query) && !query.trim()) return (isNumber(limit) && limit > -1 && limit < this._docs.length ? this._docs.slice(0, limit) : this._docs).map((item, refIndex) => ({
+			item,
+			refIndex
+		}));
 		const useHeap = shouldSort && Number.isInteger(limit) && limit > 0 && isString(query);
 		const comparator = sortFn;
 		const stable = (a, b) => comparator(a, b) || a.idx - b.idx;
