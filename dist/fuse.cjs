@@ -380,7 +380,19 @@ var FuseIndex = class FuseIndex {
 	}
 	add(doc, docIndex) {
 		if (!Number.isInteger(docIndex) || docIndex < 0) throw new Error(INVALID_DOC_INDEX);
-		return (isString(doc) ? this._addString(doc, docIndex) : (this._addObject(doc, docIndex), true)) ? this._materialize(this._recCount - 1) : null;
+		if (isString(doc)) {
+			if (!this._addString(doc, docIndex)) return null;
+		} else {
+			const start = this._entCount;
+			try {
+				this._addObject(doc, docIndex);
+			} catch (error) {
+				this._entCount = start;
+				this._entValue.length = start;
+				throw error;
+			}
+		}
+		return this._materialize(this._recCount - 1);
 	}
 	removeAt(idx) {
 		if (!Number.isInteger(idx) || idx < 0) throw new Error(INVALID_DOC_INDEX);
@@ -2264,7 +2276,13 @@ var Fuse = class {
 		if (!isDefined(doc)) return;
 		this._ensureOwnIndex();
 		this._docs.push(doc);
-		const record = this._myIndex.add(doc, this._docs.length - 1);
+		let record;
+		try {
+			record = this._myIndex.add(doc, this._docs.length - 1);
+		} catch (error) {
+			this._docs.pop();
+			throw error;
+		}
 		if (this._invertedIndex && record) {
 			const analyzer = createAnalyzer({
 				isCaseSensitive: this.options.isCaseSensitive,

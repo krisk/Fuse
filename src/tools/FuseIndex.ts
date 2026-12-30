@@ -248,11 +248,21 @@ export default class FuseIndex<T = any> {
       throw new Error(ErrorMsg.INVALID_DOC_INDEX)
     }
 
-    const added = isString(doc)
-      ? this._addString(doc as unknown as string, docIndex)
-      : (this._addObject(doc, docIndex), true)
+    if (isString(doc)) {
+      if (!this._addString(doc as unknown as string, docIndex)) return null
+    } else {
+      const start = this._entCount
+      try {
+        this._addObject(doc, docIndex)
+      } catch (error) {
+        // A later key's getter can throw after earlier values were appended.
+        this._entCount = start
+        this._entValue.length = start
+        throw error
+      }
+    }
 
-    return added ? this._materialize(this._recCount - 1) : null
+    return this._materialize(this._recCount - 1)
   }
   // Removes the record for the doc at the specified source-array (docs) index.
   // Blank string docs have no record; callers may pass such an index and the

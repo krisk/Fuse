@@ -549,3 +549,28 @@ describe('Fuse.parseIndex owns its records', () => {
     expect(JSON.stringify(data)).toBe(snapshot)
   })
 })
+
+test('a throwing key getter does not leave a document behind on add', () => {
+  const docs = [{ title: 'first', author: 'anna' }]
+  const fuse = new Fuse(docs, {
+    keys: [
+      'title',
+      {
+        name: 'author',
+        getFn: (doc) => {
+          if (!doc.author) throw new Error('missing author')
+          return doc.author
+        }
+      }
+    ]
+  })
+
+  expect(() => fuse.add({ title: 'rejected' })).toThrow('missing author')
+  expect(docs).toHaveLength(1)
+  expect(idx(fuse.search(''))).toEqual([0])
+  expect(fuse.getIndex().size()).toBe(1)
+
+  fuse.add({ title: 'second', author: 'bob' })
+  expect(idx(fuse.search('second'))).toEqual([1])
+  expect(idx(fuse.search('rejected'))).toEqual([])
+})
