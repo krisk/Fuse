@@ -426,6 +426,16 @@ describe('Fuse<string> blank-doc alignment (Plan 013)', () => {
     expect(JSON.stringify(ledgerOf(fuse._invertedIndex))).toBe(ledgerBefore)
   })
 
+  test('Fuse.removeAt preserves token scores when the collection rejects the splice', () => {
+    const docs = Object.freeze(['ruby', 'ruby', 'green'])
+    const options = { useTokenSearch: true, includeScore: true }
+    const fuse = new Fuse(docs, options)
+    const expected = new Fuse(docs, options).search('ruby green')
+
+    expect(() => fuse.removeAt(0)).toThrow(TypeError)
+    expect(fuse.search('ruby green')).toEqual(expected)
+  })
+
   test('FuseIndex.removeAt (direct call) rejects invalid indices', () => {
     const idx = Fuse.createIndex([], ['apple', 'banana'])
     expect(() => idx.removeAt(-1)).toThrow()

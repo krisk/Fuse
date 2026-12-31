@@ -2294,9 +2294,9 @@ var Fuse = class {
 	}
 	removeAt(idx) {
 		if (!Number.isInteger(idx) || idx < 0 || idx >= this._docs.length) throw new Error(INVALID_DOC_INDEX);
-		if (this._invertedIndex) removeAndShiftInvertedIndex(this._invertedIndex, [idx]);
 		this._ensureOwnIndex();
 		const doc = this._docs.splice(idx, 1)[0];
+		if (this._invertedIndex) removeAndShiftInvertedIndex(this._invertedIndex, [idx]);
 		this._myIndex.removeAt(idx);
 		this._invalidateSearcherCache();
 		return doc;

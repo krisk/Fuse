@@ -211,11 +211,13 @@ export default class Fuse<T> {
       throw new Error(ErrorMsg.INVALID_DOC_INDEX)
     }
 
+    this._ensureOwnIndex()
+    // A frozen collection can reject the splice. Keep token counts intact
+    // until the document has actually been removed.
+    const doc = this._docs.splice(idx, 1)[0]
     if (this._invertedIndex) {
       removeAndShiftInvertedIndex(this._invertedIndex, [idx])
     }
-    this._ensureOwnIndex()
-    const doc = this._docs.splice(idx, 1)[0]
     this._myIndex.removeAt(idx)
     this._invalidateSearcherCache()
     return doc
