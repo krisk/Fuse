@@ -6,7 +6,7 @@ import {
 } from '../helpers/typeGuards'
 import { createSearcher, getObjectCompiler } from './register'
 import * as ErrorMsg from './errorMessages'
-import { createKeyId } from '../tools/KeyStore'
+import { createKeyId, createKeyPath, createPathId } from '../tools/KeyStore'
 import type { Searcher, Expression } from '../types'
 
 export const LogicalOperator = {
@@ -21,6 +21,9 @@ const KeyType = {
 
 export interface ParsedLeaf {
   keyId: string | null
+  // Exact path of the key, as several keys can share a `keyId`. Like `searcher`,
+  // only set on leaves built for searching (`auto`).
+  pathId?: string
   // String leaves carry `pattern`; object ("MongoDB-style") leaves carry the raw
   // operator object in `fieldQuery`. Exactly one is set. Keeping the raw query on
   // object leaves means `auto: false` parse trees stay distinguishable even
@@ -44,6 +47,9 @@ const isPath = (query: any): boolean => !!query[KeyType.PATH]
 
 const isLeaf = (query: any): boolean =>
   !isArray(query) && isObject(query) && !isExpression(query)
+
+const createQueryPathId = (key: any): string =>
+  createPathId(createKeyPath(isArray(key) ? key : String(key)))
 
 const convertToExplicit = (query: any): any => ({
   [LogicalOperator.AND]: Object.keys(query).map((key) => ({
@@ -94,6 +100,7 @@ export function parse(
         }
 
         if (auto) {
+          obj.pathId = createQueryPathId(key)
           obj.searcher = createSearcher(value, options)
         }
 
@@ -118,6 +125,7 @@ export function parse(
             throw new Error(ErrorMsg.OBJECT_QUERY_UNAVAILABLE)
           }
           const keyPath = isArray(key) ? key.join('.') : String(key)
+          obj.pathId = createQueryPathId(key)
           obj.searcher = compile(value, keyPath, options)
         }
 
