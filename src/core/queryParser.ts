@@ -21,6 +21,9 @@ const KeyType = {
 
 export interface ParsedLeaf {
   keyId: string | null
+  // Set for `$path` leaves: the dotted `keyId` alone cannot tell the literal
+  // key `['a.b']` from the nested path `['a', 'b']`.
+  path?: ReadonlyArray<string>
   // String leaves carry `pattern`; object ("MongoDB-style") leaves carry the raw
   // operator object in `fieldQuery`. Exactly one is set. Keeping the raw query on
   // object leaves means `auto: false` parse trees stay distinguishable even
@@ -93,6 +96,10 @@ export function parse(
           pattern: value
         }
 
+        if (isQueryPath) {
+          obj.path = key
+        }
+
         if (auto) {
           obj.searcher = createSearcher(value, options)
         }
@@ -110,6 +117,10 @@ export function parse(
         const obj: ParsedLeaf = {
           keyId: createKeyId(key),
           fieldQuery: value
+        }
+
+        if (isQueryPath) {
+          obj.path = key
         }
 
         if (auto) {

@@ -407,13 +407,16 @@ export default class Fuse<T> {
     // record format), so build it only when one is set.
     const needItem = this.options.sortFn !== Config.sortFn
 
+    // Key position of each leaf, resolved once rather than for every record
+    const leafKeys = new Map<ParsedNode, number>()
+
     const evaluate = (
       node: ParsedNode,
       r: number,
       idx: number
     ): InternalResult[] => {
       if (!('children' in node)) {
-        const { keyId, searcher } = node as ParsedLeaf
+        const { keyId, path, searcher } = node as ParsedLeaf
 
         let matches: MatchScore[]
 
@@ -438,9 +441,13 @@ export default class Fuse<T> {
             return []
           }
         } else {
-          const keyIndex = index._keysMap[keyId]
+          let keyIndex = leafKeys.get(node)
+          if (keyIndex === undefined) {
+            keyIndex = index._keyIndex(keyId, path) ?? -1
+            leafKeys.set(node, keyIndex)
+          }
           const [start, end] =
-            keyIndex === undefined ? [0, 0] : index._keyRange(r, keyIndex)
+            keyIndex === -1 ? [0, 0] : index._keyRange(r, keyIndex)
           matches = this._findMatches(
             this._keyStore.get(keyId),
             start,
