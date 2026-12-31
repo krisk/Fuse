@@ -76,7 +76,16 @@ export default class Fuse<T> {
     options?: IFuseOptions<T>,
     index?: FuseIndex<T>
   ) {
-    this.options = { ...Config, ...options } as Required<IFuseOptions<T>>
+    const opts: Record<string, unknown> = { ...Config, ...options }
+
+    // An option passed as `undefined` counts as not set, so use its default
+    for (const [name, value] of Object.entries(Config)) {
+      if (opts[name] === undefined) {
+        opts[name] = value
+      }
+    }
+
+    this.options = opts as unknown as Required<IFuseOptions<T>>
 
     if (
       this.options.useExtendedSearch &&

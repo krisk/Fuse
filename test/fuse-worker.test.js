@@ -513,6 +513,24 @@ describe('FuseWorker ordering parity with Fuse', () => {
     fw.terminate()
   })
 
+  test('shouldSort: undefined keeps the best result of every shard', async () => {
+    MockWorker.instances = []
+    const docs = [
+      { title: 'The Lock Artist' },
+      { title: 'Lock' },
+      { title: 'Padlock maker' },
+      { title: 'Lock' }
+    ]
+    const opts = { keys: ['title'], shouldSort: undefined }
+    const fw = new FuseWorker(docs, opts, { numWorkers: 2 })
+
+    // Each shard applies the limit itself, so it has to sort first.
+    const results = await fw.search('lock', { limit: 1 })
+    expect(refIndices(results)).toEqual([1])
+
+    fw.terminate()
+  })
+
   test('shouldSort: false returns global collection order before any add()', async () => {
     MockWorker.instances = []
     const opts = { keys: ['title', 'author'], shouldSort: false }

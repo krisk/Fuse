@@ -1772,10 +1772,12 @@ function removeAndShiftInvertedIndex(index, removedIndices) {
 //#region src/core/index.ts
 var Fuse = class {
 	constructor(docs, options, index) {
-		this.options = {
+		const opts = {
 			...Config,
 			...options
 		};
+		for (const [name, value] of Object.entries(Config)) if (opts[name] === void 0) opts[name] = value;
+		this.options = opts;
 		if (this.options.useExtendedSearch && true) throw new Error(EXTENDED_SEARCH_UNAVAILABLE);
 		if (this.options.useTokenSearch && true) throw new Error(TOKEN_SEARCH_UNAVAILABLE);
 		this._keyStore = new KeyStore(this.options.keys);
