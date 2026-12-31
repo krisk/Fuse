@@ -1,5 +1,5 @@
 import { isDefined, isString, isNumber } from '../helpers/typeGuards'
-import KeyStore from '../tools/KeyStore'
+import KeyStore, { createPathId } from '../tools/KeyStore'
 import FuseIndex, {
   createIndex,
   STRING_RECORD,
@@ -240,9 +240,11 @@ export default class Fuse<T> {
   // FuseIndex.keys carries raw user weights; only KeyStore normalises them to
   // sum to 1. Scoring off the raw weights underflows for large values and
   // diverges from the keyed logical path. Resolve each key to its normalised
-  // counterpart by id (kept aligned to item[keyIndex]), once per search.
+  // counterpart by path (kept aligned to item[keyIndex]), once per search.
   _normalizedKeys(): KeyObject[] {
-    return this._myIndex.keys.map((key) => this._keyStore.get(key.id) || key)
+    return this._myIndex.keys.map(
+      (key) => this._keyStore.get(key.id, createPathId(key.path)) || key
+    )
   }
 
   search(
@@ -413,7 +415,7 @@ export default class Fuse<T> {
       idx: number
     ): InternalResult[] => {
       if (!('children' in node)) {
-        const { keyId, searcher } = node as ParsedLeaf
+        const { keyId, pathId, searcher } = node as ParsedLeaf
 
         let matches: MatchScore[]
 
@@ -438,11 +440,11 @@ export default class Fuse<T> {
             return []
           }
         } else {
-          const keyIndex = index._keysMap[keyId]
+          const keyIndex = index._keyIndexOf(keyId, pathId!)
           const [start, end] =
             keyIndex === undefined ? [0, 0] : index._keyRange(r, keyIndex)
           matches = this._findMatches(
-            this._keyStore.get(keyId),
+            this._keyStore.get(keyId, pathId!),
             start,
             end,
             searcher!

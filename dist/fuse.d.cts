@@ -337,6 +337,7 @@ declare class FuseIndex<T = any> {
   docs: ReadonlyArray<T>;
   keys: KeyObject[];
   _keysMap: Record<string, number>;
+  _pathsMap: Record<string, number>;
   _recCount: number;
   _recDoc: Int32Array<ArrayBuffer>;
   _recKind: Uint8Array<ArrayBuffer>;
@@ -375,6 +376,7 @@ declare class FuseIndex<T = any> {
   removeAll(indices: number[]): void;
   getValueForItemAtKeyId(item: any, keyId: string): any;
   size(): number;
+  _keyIndexOf(keyId: string, pathId: string): number | undefined;
   _keyRange(r: number, keyIdx: number): [number, number];
   _forEachText(r: number, fn: (text: string) => void): void;
   toJSON(): {
@@ -423,8 +425,9 @@ declare function parseIndex<T>(data: {
 declare class KeyStore {
   _keys: KeyObject[];
   _keyMap: Record<string, KeyObject>;
+  _pathMap: Record<string, KeyObject>;
   constructor(keys: FuseOptionKey<any>[]);
-  get(keyId: string): KeyObject;
+  get(keyId: string, pathId: string): KeyObject;
   keys(): KeyObject[];
   toJSON(): string;
 }
@@ -432,6 +435,7 @@ declare class KeyStore {
 //#region src/core/queryParser.d.ts
 interface ParsedLeaf {
   keyId: string | null;
+  pathId?: string;
   pattern?: string;
   fieldQuery?: any;
   searcher?: Searcher;

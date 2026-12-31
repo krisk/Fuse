@@ -69,19 +69,21 @@ var KeyStore = class {
 	constructor(keys) {
 		this._keys = [];
 		this._keyMap = {};
+		this._pathMap = {};
 		let totalWeight = 0;
 		keys.forEach((key) => {
 			const obj = createKey(key);
 			this._keys.push(obj);
 			this._keyMap[obj.id] = obj;
+			this._pathMap[createPathId(obj.path)] = obj;
 			totalWeight += obj.weight;
 		});
 		this._keys.forEach((key) => {
 			key.weight /= totalWeight;
 		});
 	}
-	get(keyId) {
-		return this._keyMap[keyId];
+	get(keyId, pathId) {
+		return this._pathMap[pathId] || this._keyMap[keyId];
 	}
 	keys() {
 		return this._keys;
@@ -125,6 +127,9 @@ function createKeyPath(key) {
 }
 function createKeyId(key) {
 	return isArray(key) ? key.join(".") : key;
+}
+function createPathId(path) {
+	return JSON.stringify(path);
 }
 
 //#endregion
@@ -266,6 +271,7 @@ var FuseIndex = class FuseIndex {
 		this.docs = [];
 		this.keys = [];
 		this._keysMap = {};
+		this._pathsMap = {};
 	}
 	/**
 	* @deprecated Will be removed in v8. Returns a detached snapshot of the
@@ -338,8 +344,10 @@ var FuseIndex = class FuseIndex {
 	setKeys(keys = []) {
 		this.keys = keys;
 		this._keysMap = {};
+		this._pathsMap = {};
 		keys.forEach((key, idx) => {
 			this._keysMap[key.id] = idx;
+			this._pathsMap[createPathId(key.path)] = idx;
 		});
 	}
 	create() {
@@ -429,6 +437,9 @@ var FuseIndex = class FuseIndex {
 	}
 	size() {
 		return this._recCount;
+	}
+	_keyIndexOf(keyId, pathId) {
+		return this._pathsMap[pathId] ?? this._keysMap[keyId];
 	}
 	_keyRange(r, keyIdx) {
 		let start = this._recStart[r];
@@ -1374,6 +1385,7 @@ const KeyType = {
 const isExpression = (query) => !!(query[LogicalOperator.AND] || query[LogicalOperator.OR]);
 const isPath = (query) => !!query[KeyType.PATH];
 const isLeaf = (query) => !isArray(query) && isObject(query) && !isExpression(query);
+const createQueryPathId = (key) => createPathId(createKeyPath(isArray(key) ? key : String(key)));
 const convertToExplicit = (query) => ({ [LogicalOperator.AND]: Object.keys(query).map((key) => ({ [key]: query[key] })) });
 function parse(query, options, { auto = true } = {}) {
 	const next = (query) => {
@@ -1396,7 +1408,10 @@ function parse(query, options, { auto = true } = {}) {
 					keyId: createKeyId(key),
 					pattern: value
 				};
-				if (auto) obj.searcher = createSearcher(value, options);
+				if (auto) {
+					obj.pathId = createQueryPathId(key);
+					obj.searcher = createSearcher(value, options);
+				}
 				return obj;
 			}
 			if (isObjectLike(value) && !isArray(value)) {
@@ -1407,7 +1422,9 @@ function parse(query, options, { auto = true } = {}) {
 				if (auto) {
 					const compile = getObjectCompiler();
 					if (!compile) throw new Error(OBJECT_QUERY_UNAVAILABLE);
-					obj.searcher = compile(value, isArray(key) ? key.join(".") : String(key), options);
+					const keyPath = isArray(key) ? key.join(".") : String(key);
+					obj.pathId = createQueryPathId(key);
+					obj.searcher = compile(value, keyPath, options);
 				}
 				return obj;
 			}
@@ -1871,7 +1888,7 @@ var Fuse = class {
 		return this._myIndex;
 	}
 	_normalizedKeys() {
-		return this._myIndex.keys.map((key) => this._keyStore.get(key.id) || key);
+		return this._myIndex.keys.map((key) => this._keyStore.get(key.id, createPathId(key.path)) || key);
 	}
 	search(query, options) {
 		const { limit = -1 } = options || {};

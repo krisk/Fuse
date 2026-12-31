@@ -296,3 +296,66 @@ describe('Searching using logical OR with same query across fields', () => {
     })
   })
 })
+
+describe('Searching when a dotted key and a nested key share the same id', () => {
+  const docs = [
+    { id: 1, 'author.name': 'Ada', author: { name: 'Bob' } },
+    { id: 2, 'author.name': 'Bob', author: { name: 'Ada' } }
+  ]
+  const flat = ['author.name']
+  const nested = ['author', 'name']
+  const ids = (result) => result.map(({ item }) => item.id)
+
+  describe.each([
+    ['dotted key first', [flat, nested]],
+    ['nested key first', [nested, flat]]
+  ])('%s', (_, keys) => {
+    const options = { keys, threshold: 0 }
+    const created = new Fuse(docs, options)
+    const saved = JSON.parse(JSON.stringify(created.getIndex().serialize()))
+    const parsed = new Fuse(docs, options, Fuse.parseIndex(saved))
+
+    test.each([
+      ['created index', created],
+      ['parsed index', parsed]
+    ])('$path searches the exact path (%s)', (_, fuse) => {
+      const ada = { $path: flat, $val: 'Ada' }
+      const bob = { $path: nested, $val: 'Bob' }
+
+      expect(ids(fuse.search({ $and: [ada] }))).toEqual([1])
+      expect(ids(fuse.search({ $and: [bob] }))).toEqual([1])
+      expect(ids(fuse.search({ $and: [ada, bob] }))).toEqual([1])
+    })
+
+    test('a dotted string searches the nested path', () => {
+      expect(ids(created.search({ 'author.name': 'Ada' }))).toEqual([2])
+    })
+  })
+
+  test('each key keeps its own weight', () => {
+    const fuse = new Fuse(docs, {
+      keys: [
+        { name: flat, weight: 3 },
+        { name: nested, weight: 1 }
+      ]
+    })
+
+    expect(ids(fuse.search('Ada'))).toEqual([1, 2])
+    expect(ids(fuse.search('Bob'))).toEqual([2, 1])
+  })
+
+  test('the only key with the id is found whichever way it is written', () => {
+    const query = { $and: [{ $path: nested, $val: 'Ada' }] }
+
+    expect(
+      ids(new Fuse(docs, { keys: [flat], threshold: 0 }).search(query))
+    ).toEqual([1])
+    expect(
+      ids(
+        new Fuse(docs, { keys: [flat], threshold: 0 }).search({
+          'author.name': 'Ada'
+        })
+      )
+    ).toEqual([1])
+  })
+})

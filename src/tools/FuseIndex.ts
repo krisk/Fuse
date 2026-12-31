@@ -8,7 +8,7 @@ import {
 import Config from '../core/config'
 import * as ErrorMsg from '../core/errorMessages'
 import normGenerator, { countWords } from './fieldNorm'
-import { createKey } from './KeyStore'
+import { createKey, createPathId } from './KeyStore'
 import type {
   KeyObject,
   FuseOptionKey,
@@ -59,6 +59,7 @@ export default class FuseIndex<T = any> {
   docs: ReadonlyArray<T>
   keys: KeyObject[]
   _keysMap: Record<string, number>
+  _pathsMap: Record<string, number>
 
   _recCount = 0
   _recDoc = new Int32Array(16)
@@ -96,6 +97,7 @@ export default class FuseIndex<T = any> {
     this.docs = []
     this.keys = []
     this._keysMap = {}
+    this._pathsMap = {}
   }
 
   /**
@@ -180,8 +182,10 @@ export default class FuseIndex<T = any> {
   setKeys(keys: KeyObject[] = []): void {
     this.keys = keys
     this._keysMap = {}
+    this._pathsMap = {}
     keys.forEach((key, idx) => {
       this._keysMap[key.id] = idx
+      this._pathsMap[createPathId(key.path)] = idx
     })
   }
   create(): void {
@@ -334,6 +338,10 @@ export default class FuseIndex<T = any> {
   }
   size(): number {
     return this._recCount
+  }
+  // The index of the key with exactly this path, or else with this dotted id.
+  _keyIndexOf(keyId: string, pathId: string): number | undefined {
+    return this._pathsMap[pathId] ?? this._keysMap[keyId]
   }
   // The entry range [start, end) of key `keyIdx` in record r (empty if the
   // key is absent).
