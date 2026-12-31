@@ -296,3 +296,27 @@ describe('Searching using logical OR with same query across fields', () => {
     })
   })
 })
+
+describe('$path keys that share a dotted id', () => {
+  const docs = [
+    { id: 1, 'author.name': 'Ada', author: { name: 'Bob' } },
+    { id: 2, 'author.name': 'Bob', author: { name: 'Ada' } }
+  ]
+  const flat = ['author.name']
+  const nested = ['author', 'name']
+
+  test.each([[[flat, nested]], [[nested, flat]]])(
+    'searches the field named by the path, keys %j',
+    (keys) => {
+      const fuse = new Fuse(docs, { keys, threshold: 0 })
+      const find = (...clauses) =>
+        fuse.search({ $and: clauses }).map((r) => r.item.id)
+      const ada = { $path: flat, $val: 'Ada' }
+      const bob = { $path: nested, $val: 'Bob' }
+
+      expect(find(ada)).toEqual([1])
+      expect(find(bob)).toEqual([1])
+      expect(find(ada, bob)).toEqual([1])
+    }
+  )
+})

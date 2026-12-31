@@ -335,6 +335,21 @@ export default class FuseIndex<T = any> {
   size(): number {
     return this._recCount
   }
+  // Position of the key a query refers to. An exact path match wins, because
+  // different paths (`['a.b']`, `['a', 'b']`) can share one id.
+  _keyIndex(keyId: string, path?: ReadonlyArray<string>): number | undefined {
+    if (path && isArray(path)) {
+      const exact = this.keys.findIndex(
+        (key) =>
+          key.path.length === path.length &&
+          key.path.every((part, i) => part === path[i])
+      )
+      if (exact !== -1) {
+        return exact
+      }
+    }
+    return this._keysMap[keyId]
+  }
   // The entry range [start, end) of key `keyIdx` in record r (empty if the
   // key is absent).
   _keyRange(r: number, keyIdx: number): [number, number] {
