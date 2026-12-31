@@ -105,7 +105,7 @@ When `true`, comparisons are case-sensitive.
 
 - Default: `false`
 
-When `true`, comparisons ignore diacritics (accents). For example, `é` matches `e`.
+When `true`, comparisons ignore diacritics (accents). For example, `é` matches `e`. Vowel signs, as in Hindi or Thai, are letters and are not ignored.
 
 #### `findAllMatches`
 

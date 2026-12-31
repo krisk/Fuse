@@ -1460,6 +1460,30 @@ describe('Searching Korean text ignoring diacritics', () => {
   })
 })
 
+// Vowel signs are combining marks, but they are letters and not diacritics:
+// without them different words become the same one
+describe('Searching text with vowel signs ignoring diacritics', () => {
+  const options = { ignoreDiacritics: true, threshold: 0 }
+  const search = (list, pattern) =>
+    new Fuse(list, options).search(pattern).map((r) => r.item)
+
+  test.each([
+    ['Hindi', ['दिन', 'दान', 'दीन'], 'दिन'],
+    ['Bengali', ['কলা', 'কাল', 'কুল'], 'কুল'],
+    ['Tamil', ['கல்', 'கால்', 'கூல்'], 'கால்'],
+    ['Thai', ['กิน', 'กัน', 'กุน'], 'กิน']
+  ])('Search: %s words that differ in a vowel stay apart', (_, list, word) => {
+    expect(search(list, word)).toEqual([word])
+  })
+
+  test('Search: marks that are left out in typing are still ignored', () => {
+    expect(search(['क़लम'], 'कलम')).toHaveLength(1) // Hindi nukta
+    expect(search(['น้ำ'], 'นำ')).toHaveLength(1) // Thai tone mark
+    expect(search(['مُحَمَّد'], 'محمد')).toHaveLength(1) // Arabic vowels
+    expect(search(['שָׁלוֹם'], 'שלום')).toHaveLength(1) // Hebrew points
+  })
+})
+
 // Issue #813: threshold should filter results by score
 describe('Threshold filtering', () => {
   const list = [
