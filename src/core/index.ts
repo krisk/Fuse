@@ -224,6 +224,10 @@ export default class Fuse<T> {
   _ensureOwnIndex(): void {
     if (!this._ownsIndex) {
       this._myIndex = this._myIndex.clone()
+      // Readers may share both the index and the source array. A splice on
+      // the latter would make their record offsets resolve to different items.
+      this._docs = this._docs.slice()
+      this._myIndex.setSources(this._docs)
       this._ownsIndex = true
     }
   }
