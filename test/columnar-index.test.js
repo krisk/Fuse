@@ -174,6 +174,30 @@ describe('custom sortFn sees the record-format item', () => {
 })
 
 describe('copy-on-write for borrowed indexes', () => {
+  test('removing a document keeps other readers aligned with the shared index', () => {
+    const docs = ['apple', 'pear', 'plum']
+    const index = Fuse.createIndex([], docs)
+    const reader = new Fuse(docs, { threshold: 0 }, index)
+    const writer = new Fuse(docs, { threshold: 0 }, index)
+
+    writer.removeAt(0)
+
+    expect(reader.search('pear')).toEqual([{ item: 'pear', refIndex: 1 }])
+    expect(writer.search('pear')).toEqual([{ item: 'pear', refIndex: 0 }])
+  })
+
+  test('adding a document does not leak it into another reader’s empty search', () => {
+    const docs = ['apple']
+    const index = Fuse.createIndex([], docs)
+    const reader = new Fuse(docs, {}, index)
+    const writer = new Fuse(docs, {}, index)
+
+    writer.add('pear')
+
+    expect(reader.search('')).toEqual([{ item: 'apple', refIndex: 0 }])
+    expect(writer.search('pear')[0]).toEqual({ item: 'pear', refIndex: 1 })
+  })
+
   test('adding to a borrowed empty string index', () => {
     const fuse = new Fuse([], {}, Fuse.createIndex([], []))
     fuse.add('apple')
