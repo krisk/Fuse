@@ -11,7 +11,15 @@ const NON_DECOMPOSABLE_MAP: Record<string, string> = {
   '\u0167': 't', // ŧ
   '\u0166': 'T', // Ŧ
   '\u0131': 'i', // ı
-  '\u00DF': 'ss' // ß
+  '\u00DF': 'ss', // ß
+  '\u00E6': 'ae', // æ
+  '\u00C6': 'Ae', // Æ
+  '\u0153': 'oe', // œ
+  '\u0152': 'Oe', // Œ
+  '\u00F0': 'd', // ð
+  '\u00D0': 'D', // Ð
+  '\u00FE': 'th', // þ
+  '\u00DE': 'Th' // Þ
 }
 
 const NON_DECOMPOSABLE_RE = new RegExp(

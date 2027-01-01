@@ -1179,7 +1179,15 @@ const NON_DECOMPOSABLE_MAP = {
 	"ŧ": "t",
 	"Ŧ": "T",
 	"ı": "i",
-	"ß": "ss"
+	"ß": "ss",
+	"æ": "ae",
+	"Æ": "Ae",
+	"œ": "oe",
+	"Œ": "Oe",
+	"ð": "d",
+	"Ð": "D",
+	"þ": "th",
+	"Þ": "Th"
 };
 const NON_DECOMPOSABLE_RE = new RegExp("[" + Object.keys(NON_DECOMPOSABLE_MAP).join("") + "]", "g");
 const NON_ASCII_RE = /[^\x00-\x7F]/;

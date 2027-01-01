@@ -1385,7 +1385,11 @@ describe('Searching ignoring non-decomposable diacritics', () => {
     { text: 'straße' }, // German street
     { text: 'ørsted' }, // Danish name
     { text: 'đorđe' }, // Serbian name
-    { text: 'ħobż' } // Maltese bread
+    { text: 'ħobż' }, // Maltese bread
+    { text: 'Æsop' }, // Greek fabulist, spelled with a ligature
+    { text: 'œuvre' }, // French for a work of art
+    { text: 'Þór' }, // Icelandic name
+    { text: 'eðe' } // Icelandic eth between vowels
   ]
 
   const options = {
@@ -1423,6 +1427,30 @@ describe('Searching ignoring non-decomposable diacritics', () => {
     const result = fuse.search('hobz')
     expect(result).toHaveLength(1)
     expect(result[0].item.text).toBe('ħobż')
+  })
+
+  test('Search: æ → ae', () => {
+    const result = fuse.search('aesop')
+    expect(result).toHaveLength(1)
+    expect(result[0].item.text).toBe('Æsop')
+  })
+
+  test('Search: œ → oe (French)', () => {
+    const result = fuse.search('oeuvre')
+    expect(result).toHaveLength(1)
+    expect(result[0].item.text).toBe('œuvre')
+  })
+
+  test('Search: þ → th (Icelandic)', () => {
+    const result = fuse.search('thor')
+    expect(result).toHaveLength(1)
+    expect(result[0].item.text).toBe('Þór')
+  })
+
+  test('Search: ð → d (Icelandic)', () => {
+    const result = fuse.search('ede')
+    expect(result).toHaveLength(1)
+    expect(result[0].item.text).toBe('eðe')
   })
 })
 
